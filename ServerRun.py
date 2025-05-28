@@ -1,6 +1,13 @@
-import threading, subprocess, asyncio, sys, time, json
+import threading, subprocess, asyncio, sys, time, json, os
+from datetime import datetime
 
-serverprocess = subprocess.Popen(r"'/home/aoi/Documents/Server 1.21.5/Run.sh'", stdout=subprocess.PIPE, stdin=subprocess.PIPE, shell=True)
+__WORKING_DIRECTORY__ = os.path.dirname(os.path.abspath(__file__))
+
+
+MINECRAFT_VERSION = "Java Vanilla 1.21.5"
+
+
+serverprocess = subprocess.Popen(os.path.join(__WORKING_DIRECTORY__, "server", "Run.sh"), stdout=subprocess.PIPE, stdin=subprocess.PIPE, shell=True)
 
 for items in serverprocess.stdout:
     items = str(items)
@@ -21,7 +28,6 @@ class server_communication:
     def __init__(self):
         self.webhook = discord.Webhook.partial(1018730456860065853,'ff9cqgo8AHb1HRBr7eoBlGFXuw-djbw3Hdp7QaFY6HHlCd-Oe-I4f4R48Lyda1Zs86MY', adapter=discord.RequestsWebhookAdapter())
         self.messages = []
-        # self.login = {}
         self.poscache = {}
         self.messagethread = threading.Thread(target=self.message_thread, daemon=True)
         self.messagethread.start()
@@ -84,8 +90,9 @@ class server_communication:
                     #     self.messages.append((f'gamemode survival {name}\r\nexecute as {name} at {name} run tp {name} {location}', 0))
                     #     self.messages.append((f'tellraw {name} "Login Complete!"', 0))
                 except Exception as e:
-                    with open(r"/home/aoi/Documents/messagethreadError.txt", "w") as w:
-                        w.write(f"{type(e)}\n\n{e}")
+                    create_error("Message Thread Error")
+                    # with open(r"/home/aoi/Documents/messagethreadError.txt", "w") as w:
+                    #     w.write(f"{type(e)}\n\n{e}")
 
     def queue_thread(self):
         while self.messagethread.is_alive():
@@ -120,9 +127,7 @@ class server_communication:
                 #         print("[DEBUG: Queue Thread ValueError]")
                 #         break
             except:
-                import traceback
-                with open("/home/aoi/Documents/Queue_Thread_Error.txt", "w") as w:
-                    w.write(traceback.format_exc())
+                create_error("Queue Thread Error")
             time.sleep(0.01)
         self.messages = []
         asyncio.run_coroutine_threadsafe(stopsession(), client.loop)
@@ -191,25 +196,6 @@ class server_communication:
         else:
             self.create_key(name)
 
-    def get_location(self, name):
-        with open("/home/aoi/Documents/serverconf/login.cfg", "r") as k:
-            keys = json.load(k)
-        if not name in keys or keys[name][1] == True:
-            location = self.poscache[name]
-        else:
-            location = keys[name][0]
-        with open("/home/aoi/Documents/serverconf/login.cfg", "w") as k:
-            keys.update({name: [location, False]})
-            json.dump(keys, k)
-        return location
-
-    def login_cleanup(self, name):
-        with open("/home/aoi/Documents/serverconf/login.cfg", "r") as k:
-            keys = json.load(k)
-        keys.update({name: [keys[name][0], True]})
-        with open("/home/aoi/Documents/serverconf/login.cfg", "w") as k:
-            json.dump(keys, k)
-
 def check_author(id_author):
     if id_author == 413231303534837762:
         return True
@@ -235,7 +221,7 @@ def help_embed():
 async def create_embed(Offline = False):
     print("Embed Creation")
 
-    embed = discord.Embed(title="**Keith-Sama's Server**", description="***Java Vanilla 1.21.5***")
+    embed = discord.Embed(title="**Keith-Sama's Server**", description=f"***{MINECRAFT_VERSION}***")
     if Offline:
         embed.colour = discord.Colour.dark_red()
         embed.add_field(name="**Status:**", value="Offline", inline=False)
@@ -270,7 +256,24 @@ def log_internet():
         with open("/home/aoi/Documents/serverconf/net_log.cfg", "a") as w:
             w.write(f"\n{last_lag}")
 
-with open("/home/aoi/Documents/serverconf/net_log.cfg", "r") as r:
+def create_error(fileName: str):
+    import traceback
+    fileName = datetime.now().strftime("[%Y-%m-%d %H-%M-%S]") + f" {fileName}"
+    currentName = f"{fileName}.log"
+    currentIndex = 0
+
+    while True:
+        try:
+            with open(os.path.join(__WORKING_DIRECTORY__, "logs", currentName), 'x') as fp:
+                fp.write(traceback.format_exc())
+        except FileExistsError:
+            currentIndex += 1
+            currentName = f"{fileName} {currentIndex}.log"
+            continue
+        break
+
+
+with open(os.path.join(__WORKING_DIRECTORY__, "logs", "net_log.cfg"), "r") as r:
     last_lag = r.read().split("\n")[-1]
 get_players = 0
 stop_var = False
