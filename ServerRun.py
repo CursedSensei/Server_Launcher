@@ -10,7 +10,7 @@ for items in serverprocess.stdout:
     else:
         pass
 
-print("Server Init passed")
+print("Server Initialized")
 
 sys.path.append(r"/home/aoi/Documents/lib")
 
