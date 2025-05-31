@@ -1,28 +1,16 @@
 import threading, subprocess, asyncio, sys, time, json, os
 from datetime import datetime
 
+sys.path.append(r"/home/aoi/Documents/lib")
+
+import discord
+from aiohttp.client_exceptions import ClientConnectorError
+
 __WORKING_DIRECTORY__ = os.path.dirname(os.path.abspath(__file__))
 
 
 MINECRAFT_VERSION = "Java Vanilla 1.21.5"
 
-
-serverprocess = subprocess.Popen(os.path.join(__WORKING_DIRECTORY__, "server", "Run.sh"), stdout=subprocess.PIPE, stdin=subprocess.PIPE, shell=True)
-
-for items in serverprocess.stdout:
-    items = str(items)
-    items = items[2:-5]
-    if items[33:].startswith("Done ("):
-        break
-    else:
-        pass
-
-print("Server Initialized")
-
-sys.path.append(r"/home/aoi/Documents/lib")
-
-import discord
-from aiohttp.client_exceptions import ClientConnectorError
 
 class server_communication:
     def __init__(self):
@@ -238,210 +226,225 @@ def create_error(fileName: str):
         break
 
 
-with open(os.path.join(__WORKING_DIRECTORY__, "logs", "net_log.cfg"), "r") as r:
-    last_lag = r.read().split("\n")[-1]
-get_players = 0
-stop_var = False
-sess_over = False
-communicator = server_communication()
+if __name__ == '__main__':
+    # Open configs here
 
-intents = discord.Intents.default()
-intents.members = True
-client = discord.Client(intents=intents)
+    serverprocess = subprocess.Popen(os.path.join(__WORKING_DIRECTORY__, "server", "Run.sh"), stdout=subprocess.PIPE, stdin=subprocess.PIPE, shell=True)
 
-@client.event
-async def on_disconnect():
-    log_internet()
+    for items in serverprocess.stdout:
+        items = str(items)
+        items = items[2:-5]
+        if items[33:].startswith("Done ("):
+            break
+        else:
+            pass
 
-@client.event
-async def on_ready():
-    print("Discord Linked!")
+    print("Server Initialized")
 
-    await create_embed()
+    with open(os.path.join(__WORKING_DIRECTORY__, "logs", "net_log.cfg"), "r") as r:
+        last_lag = r.read().split("\n")[-1]
+    get_players = 0
+    stop_var = False
+    sess_over = False
+    communicator = server_communication()
 
-@client.event
-async def on_message(message):
-    if message.author == client.user or message.author.discriminator == "0000":
-        return
+    intents = discord.Intents.default()
+    intents.members = True
+    client = discord.Client(intents=intents)
 
-    if message.content == "_stop":
-        if check_author(message.author.id):
-            global stop_var
-            await command_delete(message)
+    @client.event
+    async def on_disconnect():
+        log_internet()
 
-            stop_var = True
+    @client.event
+    async def on_ready():
+        print("Discord Linked!")
 
-            communicator.stop()
+        await create_embed()
 
+    @client.event
+    async def on_message(message):
+        if message.author == client.user or message.author.discriminator == "0000":
             return
 
-    if message.content == "_restartserver":
-        if check_author(message.author.id):
-            await command_delete(message)
+        if message.content == "_stop":
+            if check_author(message.author.id):
+                global stop_var
+                await command_delete(message)
 
-            communicator.stop()
+                stop_var = True
 
-            return
+                communicator.stop()
 
-    if message.content == "_backup":
-        if check_author(message.author.id):
-            await command_delete(message)
-
-            if check_worker():
-                await message.channel.send("A worker is currently backing up the server")
                 return
 
-            def double_backup():
-                from os import system
-                system(r"cp -r '/home/aoi/Documents/Server 1.20.1/world' /home/aoi/Documents/ServerBackups")
-            threading.Thread(target=double_backup, name="BACKUP_WORKER").start()
+        if message.content == "_restartserver":
+            if check_author(message.author.id):
+                await command_delete(message)
+
+                communicator.stop()
+
+                return
+
+        if message.content == "_backup":
+            if check_author(message.author.id):
+                await command_delete(message)
+
+                if check_worker():
+                    await message.channel.send("A worker is currently backing up the server")
+                    return
+
+                def double_backup():
+                    from os import system
+                    system(r"cp -r '/home/aoi/Documents/Server 1.20.1/world' /home/aoi/Documents/ServerBackups")
+                threading.Thread(target=double_backup, name="BACKUP_WORKER").start()
+
+                return
+
+        if message.content == "_save":
+            await command_delete(message)
+
+            communicator.save(message.author.name)
+
+            await message.channel.send("[Server/Save] initiated by <@" + str(message.author.id) + ">")
 
             return
 
-    if message.content == "_save":
-        await command_delete(message)
+        if message.channel.id == 848778022915670026:
+            sentmessage = message.content
+            if "<@" in sentmessage and ">" in sentmessage:
+                for item in message.guild.members:
+                    if f"<@{item.id}>" in sentmessage:
+                        sentmessage = sentmessage.replace(f"<@{item.id}>",f"@{item.name}")
+            if "<:" in sentmessage and ">" in sentmessage:
+                for item in message.guild.emojis:
+                    if f"<:{item.name}:{item.id}>" in sentmessage:
+                        sentmessage = sentmessage.replace(f"<:{item.name}:{item.id}>",f":{item.name}:")
+            if sentmessage.lstrip() == '':
+                return
+            communicator.receive(message.author.display_name, sentmessage)
+        elif message.channel.id == 1143282631203618906:
+            if len(message.content) != 6:
+                return
 
-        communicator.save(message.author.name)
+            player_name = None
+            with open("/home/aoi/Documents/serverconf/keys.cfg", "r") as k:
+                keys = json.load(k)
+            
+            for i in keys:
+                if i == message.content:
+                    player_name = keys[i]
+                    break
+            
+            if player_name == None:
+                return
 
-        await message.channel.send("[Server/Save] initiated by <@" + str(message.author.id) + ">")
+            with open("/home/aoi/Documents/serverconf/whitelist.cfg", "r") as k:
+                keys = json.load(k)
 
-        return
+            keys.update({player_name: [message.author.id, None]})
 
-    if message.channel.id == 848778022915670026:
-        sentmessage = message.content
-        if "<@" in sentmessage and ">" in sentmessage:
-            for item in message.guild.members:
-                if f"<@{item.id}>" in sentmessage:
-                    sentmessage = sentmessage.replace(f"<@{item.id}>",f"@{item.name}")
-        if "<:" in sentmessage and ">" in sentmessage:
-            for item in message.guild.emojis:
-                if f"<:{item.name}:{item.id}>" in sentmessage:
-                    sentmessage = sentmessage.replace(f"<:{item.name}:{item.id}>",f":{item.name}:")
-        if sentmessage.lstrip() == '':
-            return
-        communicator.receive(message.author.display_name, sentmessage)
-    elif message.channel.id == 1143282631203618906:
-        if len(message.content) != 6:
-            return
+            with open("/home/aoi/Documents/serverconf/whitelist.cfg", "w") as k:
+                json.dump(keys, k)
 
-        player_name = None
+            with open("/home/aoi/Documents/serverconf/keys.cfg", "r") as k:
+                keys = json.load(k)
+
+            keys.pop(message.content)
+
+            with open("/home/aoi/Documents/serverconf/keys.cfg", "w") as k:
+                json.dump(keys, k)
+
+            communicator.pardon(player_name)
+
+            await message.channel.send(f"Player `{player_name}` is verified!")
+
+            if message.author.dm_channel == None:
+                dmchannel = await message.author.create_dm()
+                await dmchannel.send(embed=help_embed())
+            else:
+                dmchannel = message.author.dm_channel
+
+            await dmchannel.send(f"Player `{player_name}` is linked to your discord!")
+        elif not hasattr(message.channel, "guild"):
+            if message.content == "list":
+                with open("/home/aoi/Documents/serverconf/whitelist.cfg", "r") as k:
+                    keys = json.load(k)
+                response = []
+                for name in keys:
+                    if keys[name][0] == message.author.id:
+                        response.append(name)
+                if response == []:
+                    await message.channel.send("There are no accounts linked to this discord account.")
+                    return
+                await message.channel.send("Here are your list of accounts\n\n" + "\n".join(response))
+            if message.content.startswith("update"):
+                try:
+                    text = message.content.split(" ")
+                    with open("/home/aoi/Documents/serverconf/whitelist.cfg", "r") as k:
+                        keys = json.load(k)
+                    if not text[1] in keys or keys[text[1]][0] != message.author.id:
+                        await message.channel.send(f"This account `{text[1]}` is not found")
+                        return
+                    try:
+                        if text[2].startswith("0"):
+                            raise ValueError
+                        pwd = int(text[2])
+                    except ValueError:
+                        await message.channel.send('Wrong password format. Only numbers are allowed (0069 or 5.23 is also not allowed).')
+                        return
+                    with open("/home/aoi/Documents/serverconf/whitelist.cfg", "w") as k:
+                        keys.update({text[1]: [message.author.id, pwd]})
+                        json.dump(keys, k)
+
+                    await message.channel.send(f"Password updated for {text[1]}")
+                except IndexError:
+                    await message.channel.send("Incomplete command. Please refer to the first message.")
+            if message.content.startswith("remove"):
+                try:
+                    text = message.content.split(" ")
+                    with open("/home/aoi/Documents/serverconf/whitelist.cfg", "r") as k:
+                        keys = json.load(k)
+                    if not text[1] in keys or keys[text[1]][0] != message.author.id:
+                        await message.channel.send(f"This account `{text[1]}` is not found")
+                        return
+                    keys.pop(text[1])
+                    with open("/home/aoi/Documents/serverconf/whitelist.cfg", "w") as k:
+                        json.dump(keys, k)
+                    await message.channel.send(f"Account {text[1]} successfully removed!")
+                except IndexError:
+                    await message.channel.send("Incomplete command. Please refer to the first message.")
+
+    async def add_key(name, key):
         with open("/home/aoi/Documents/serverconf/keys.cfg", "r") as k:
             keys = json.load(k)
-        
-        for i in keys:
-            if i == message.content:
-                player_name = keys[i]
-                break
-        
-        if player_name == None:
-            return
 
-        with open("/home/aoi/Documents/serverconf/whitelist.cfg", "r") as k:
-            keys = json.load(k)
-
-        keys.update({player_name: [message.author.id, None]})
-
-        with open("/home/aoi/Documents/serverconf/whitelist.cfg", "w") as k:
-            json.dump(keys, k)
-
-        with open("/home/aoi/Documents/serverconf/keys.cfg", "r") as k:
-            keys = json.load(k)
-
-        keys.pop(message.content)
+        keys.update({key: name})
 
         with open("/home/aoi/Documents/serverconf/keys.cfg", "w") as k:
             json.dump(keys, k)
 
-        communicator.pardon(player_name)
+    async def stopsession():
+        global sess_over
+        try:
+            sess_over = True
+            await create_embed(True)
+            await client.close()
+        except RuntimeError:
+            pass
 
-        await message.channel.send(f"Player `{player_name}` is verified!")
+    print("To loop")
 
-        if message.author.dm_channel == None:
-            dmchannel = await message.author.create_dm()
-            await dmchannel.send(embed=help_embed())
-        else:
-            dmchannel = message.author.dm_channel
+    while communicator.messagethread.is_alive():
+        try:
+            client.run("MTE0MTA2ODUwMDI3ODk3NjczMg.GECgVY.uZJ3JsQpBeLY_3Z1SPR4rlXCLgJkcx4BXn3U3Q")
+        except ClientConnectorError:
+            print("Not Connnected! Retrying")
+        log_internet()
 
-        await dmchannel.send(f"Player `{player_name}` is linked to your discord!")
-    elif not hasattr(message.channel, "guild"):
-        if message.content == "list":
-            with open("/home/aoi/Documents/serverconf/whitelist.cfg", "r") as k:
-                keys = json.load(k)
-            response = []
-            for name in keys:
-                if keys[name][0] == message.author.id:
-                    response.append(name)
-            if response == []:
-                await message.channel.send("There are no accounts linked to this discord account.")
-                return
-            await message.channel.send("Here are your list of accounts\n\n" + "\n".join(response))
-        if message.content.startswith("update"):
-            try:
-                text = message.content.split(" ")
-                with open("/home/aoi/Documents/serverconf/whitelist.cfg", "r") as k:
-                    keys = json.load(k)
-                if not text[1] in keys or keys[text[1]][0] != message.author.id:
-                    await message.channel.send(f"This account `{text[1]}` is not found")
-                    return
-                try:
-                    if text[2].startswith("0"):
-                        raise ValueError
-                    pwd = int(text[2])
-                except ValueError:
-                    await message.channel.send('Wrong password format. Only numbers are allowed (0069 or 5.23 is also not allowed).')
-                    return
-                with open("/home/aoi/Documents/serverconf/whitelist.cfg", "w") as k:
-                    keys.update({text[1]: [message.author.id, pwd]})
-                    json.dump(keys, k)
+    print("Ended")
 
-                await message.channel.send(f"Password updated for {text[1]}")
-            except IndexError:
-                await message.channel.send("Incomplete command. Please refer to the first message.")
-        if message.content.startswith("remove"):
-            try:
-                text = message.content.split(" ")
-                with open("/home/aoi/Documents/serverconf/whitelist.cfg", "r") as k:
-                    keys = json.load(k)
-                if not text[1] in keys or keys[text[1]][0] != message.author.id:
-                    await message.channel.send(f"This account `{text[1]}` is not found")
-                    return
-                keys.pop(text[1])
-                with open("/home/aoi/Documents/serverconf/whitelist.cfg", "w") as k:
-                    json.dump(keys, k)
-                await message.channel.send(f"Account {text[1]} successfully removed!")
-            except IndexError:
-                await message.channel.send("Incomplete command. Please refer to the first message.")
-
-async def add_key(name, key):
-    with open("/home/aoi/Documents/serverconf/keys.cfg", "r") as k:
-        keys = json.load(k)
-
-    keys.update({key: name})
-
-    with open("/home/aoi/Documents/serverconf/keys.cfg", "w") as k:
-        json.dump(keys, k)
-
-async def stopsession():
-    global sess_over
-    try:
-        sess_over = True
-        await create_embed(True)
-        await client.close()
-    except RuntimeError:
-        pass
-
-print("To loop")
-
-while communicator.messagethread.is_alive():
-    try:
-        client.run("MTE0MTA2ODUwMDI3ODk3NjczMg.GECgVY.uZJ3JsQpBeLY_3Z1SPR4rlXCLgJkcx4BXn3U3Q")
-    except ClientConnectorError:
-        print("Not Connnected! Retrying")
-    log_internet()
-
-print("Ended")
-
-if not stop_var:
-    print("Restarting")
-    import os
-    subprocess.Popen(f"python3 '{os.path.abspath(__file__)}'", start_new_session=True, shell = True)
+    if not stop_var:
+        print("Restarting")
+        import os
+        subprocess.Popen(f"python3 '{os.path.abspath(__file__)}'", start_new_session=True, shell = True)
