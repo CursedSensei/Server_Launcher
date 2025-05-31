@@ -28,7 +28,6 @@ class server_communication:
     def __init__(self):
         self.webhook = discord.Webhook.partial(1018730456860065853,'ff9cqgo8AHb1HRBr7eoBlGFXuw-djbw3Hdp7QaFY6HHlCd-Oe-I4f4R48Lyda1Zs86MY', adapter=discord.RequestsWebhookAdapter())
         self.messages = []
-        self.poscache = {}
         self.messagethread = threading.Thread(target=self.message_thread, daemon=True)
         self.messagethread.start()
         threading.Thread(target=self.queue_thread, daemon=True).start()
@@ -72,27 +71,8 @@ class server_communication:
                             get_players -= 1
                             print("Player Left!")
                             asyncio.run_coroutine_threadsafe(create_embed(), client.loop)
-                    #         if item[22:].split(" left the game")[0] in self.login:
-                    #             self.login.pop(item[22:].split(" left the game")[0])
-                    # elif " logged in with entity id " in item:
-                    #     item = item[22:]
-                    #     name = "[".join(item.split("[")[:-1])
-                    #     location = item.split("(")[-1].split(")")[0].replace(",", "")
-                    #     self.poscache.update({name: location})
-                    # elif "[Server thread/INFO]: Reset all scores " in item:
-                    #     try:
-                    #         name = item.split("[Server thread/INFO]: Reset all scores for ")[1][:-1]
-                    #         location = self.login.pop(name)[1]
-                    #     except KeyError:
-                    #         print("[DEBUG: Message Thread KeyError]")
-                    #         continue
-                    #     self.login_cleanup(name)
-                    #     self.messages.append((f'gamemode survival {name}\r\nexecute as {name} at {name} run tp {name} {location}', 0))
-                    #     self.messages.append((f'tellraw {name} "Login Complete!"', 0))
                 except Exception as e:
                     create_error("Message Thread Error")
-                    # with open(r"/home/aoi/Documents/messagethreadError.txt", "w") as w:
-                    #     w.write(f"{type(e)}\n\n{e}")
 
     def queue_thread(self):
         while self.messagethread.is_alive():
@@ -115,17 +95,6 @@ class server_communication:
                     except ValueError:
                         print("[DEBUG: Queue Thread ValueError]")
                         break
-                # messages = self.login
-                # for user in messages:
-                #     try:
-                #         serverprocess.stdin.write(f'execute as {user} at {user} run tp {user} {messages[user][1]}\r\n'.encode())
-                #         serverprocess.stdin.write(f'execute as @a[scores={{login={messages[user][0]}}}, name={user}] run scoreboard players reset {user}\r\n'.encode())
-                #         serverprocess.stdin.flush()
-                #     except OSError:
-                #         print("[DEBUG: Queue Thread OSError]")
-                #     except ValueError:
-                #         print("[DEBUG: Queue Thread ValueError]")
-                #         break
             except:
                 create_error("Queue Thread Error")
             time.sleep(0.01)
@@ -186,12 +155,8 @@ class server_communication:
             keys = json.load(k)
 
         if name in keys:
-            # if keys[name][1] == None:
-            #     self.messages.append(('tellraw {} [{{"text": "Warning! This account does not have any password.\\n\\nPlease check your discord\'s DMs to set your account\'s password.","color": "dark_red"}}]'.format(name), 0))
-            #     return
-            # self.messages.append((f"scoreboard players enable {name} login", 0))
-            # self.login.update({name: [keys[name][1], self.get_location(name)]})
-            # self.messages.append((f'gamemode spectator {name}\r\ntellraw {name} "Please enter your password using the following command\\n\\n/trigger login set <your_password_here>"', 0))
+            if keys[name][1] == None:
+                pass
             pass
         else:
             self.create_key(name)
@@ -362,10 +327,12 @@ async def on_message(message):
         player_name = None
         with open("/home/aoi/Documents/serverconf/keys.cfg", "r") as k:
             keys = json.load(k)
-            for i in keys:
-                if i == message.content:
-                    player_name = keys[i]
-                    break
+        
+        for i in keys:
+            if i == message.content:
+                player_name = keys[i]
+                break
+        
         if player_name == None:
             return
 
