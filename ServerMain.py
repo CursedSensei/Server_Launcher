@@ -219,16 +219,34 @@ def create_error(fileName: str):
         try:
             with open(os.path.join(__WORKING_DIRECTORY__, "logs", currentName), 'x') as fp:
                 fp.write(traceback.format_exc())
+            break
         except FileExistsError:
             currentIndex += 1
             currentName = f"{fileName} {currentIndex}.log"
-            continue
-        break
 
+def update_keys():
+    with open(os.path.join(__WORKING_DIRECTORY__, "server", "keys.cfg"), "w") as fp:
+        json.dump(verification_keys, fp)
+
+def update_whitelist():
+    with open(os.path.join(__WORKING_DIRECTORY__, "configs", "whitelist.cfg"), "w") as fp:
+        json.dump(whitelist_players, fp)
 
 if __name__ == '__main__':
-    # Open configs here
+    try:
+        with open(os.path.join(__WORKING_DIRECTORY__, "server", "keys.cfg"), "r") as fp:
+            verification_keys = json.load(fp)
+    except FileNotFoundError as e:
+        verification_keys = {}
+        update_keys()
 
+    try:
+        with open(os.path.join(__WORKING_DIRECTORY__, "configs", "whitelist.cfg"), "r") as fp:
+            whitelist_players = json.load(fp)
+    except FileNotFoundError as e:
+        whitelist_players = {}
+        update_whitelist()
+ 
     serverprocess = subprocess.Popen(os.path.join(__WORKING_DIRECTORY__, "server", "Run.sh"), stdout=subprocess.PIPE, stdin=subprocess.PIPE, shell=True)
 
     for items in serverprocess.stdout:
@@ -236,8 +254,6 @@ if __name__ == '__main__':
         items = items[2:-5]
         if items[33:].startswith("Done ("):
             break
-        else:
-            pass
 
     print("Server Initialized")
 
@@ -328,32 +344,21 @@ if __name__ == '__main__':
                 return
 
             player_name = None
-            with open("/home/aoi/Documents/serverconf/keys.cfg", "r") as k:
-                keys = json.load(k)
-            
-            for i in keys:
+            for i in verification_keys:
                 if i == message.content:
-                    player_name = keys[i]
+                    player_name = verification_keys[i]
                     break
             
             if player_name == None:
                 return
 
-            with open("/home/aoi/Documents/serverconf/whitelist.cfg", "r") as k:
-                keys = json.load(k)
+            whitelist_players.update({player_name: [message.author.id, None]})
 
-            keys.update({player_name: [message.author.id, None]})
+            update_whitelist()
 
-            with open("/home/aoi/Documents/serverconf/whitelist.cfg", "w") as k:
-                json.dump(keys, k)
+            verification_keys.pop(message.content)
 
-            with open("/home/aoi/Documents/serverconf/keys.cfg", "r") as k:
-                keys = json.load(k)
-
-            keys.pop(message.content)
-
-            with open("/home/aoi/Documents/serverconf/keys.cfg", "w") as k:
-                json.dump(keys, k)
+            update_keys()
 
             communicator.pardon(player_name)
 
@@ -368,52 +373,26 @@ if __name__ == '__main__':
             await dmchannel.send(f"Player `{player_name}` is linked to your discord!")
         elif not hasattr(message.channel, "guild"):
             if message.content == "list":
-                with open("/home/aoi/Documents/serverconf/whitelist.cfg", "r") as k:
-                    keys = json.load(k)
                 response = []
-                for name in keys:
-                    if keys[name][0] == message.author.id:
+                for name in whitelist_players:
+                    if whitelist_players[name][0] == message.author.id:
                         response.append(name)
                 if response == []:
                     await message.channel.send("There are no accounts linked to this discord account.")
                     return
                 await message.channel.send("Here are your list of accounts\n\n" + "\n".join(response))
-            if message.content.startswith("update"):
-                try:
-                    text = message.content.split(" ")
-                    with open("/home/aoi/Documents/serverconf/whitelist.cfg", "r") as k:
-                        keys = json.load(k)
-                    if not text[1] in keys or keys[text[1]][0] != message.author.id:
-                        await message.channel.send(f"This account `{text[1]}` is not found")
-                        return
-                    try:
-                        if text[2].startswith("0"):
-                            raise ValueError
-                        pwd = int(text[2])
-                    except ValueError:
-                        await message.channel.send('Wrong password format. Only numbers are allowed (0069 or 5.23 is also not allowed).')
-                        return
-                    with open("/home/aoi/Documents/serverconf/whitelist.cfg", "w") as k:
-                        keys.update({text[1]: [message.author.id, pwd]})
-                        json.dump(keys, k)
-
-                    await message.channel.send(f"Password updated for {text[1]}")
-                except IndexError:
-                    await message.channel.send("Incomplete command. Please refer to the first message.")
             if message.content.startswith("remove"):
                 try:
                     text = message.content.split(" ")
-                    with open("/home/aoi/Documents/serverconf/whitelist.cfg", "r") as k:
-                        keys = json.load(k)
-                    if not text[1] in keys or keys[text[1]][0] != message.author.id:
+                    if not text[1] in whitelist_players or whitelist_players[text[1]][0] != message.author.id:
                         await message.channel.send(f"This account `{text[1]}` is not found")
                         return
-                    keys.pop(text[1])
-                    with open("/home/aoi/Documents/serverconf/whitelist.cfg", "w") as k:
-                        json.dump(keys, k)
+                    whitelist_players.pop(text[1])
+                    update_whitelist()
                     await message.channel.send(f"Account {text[1]} successfully removed!")
                 except IndexError:
                     await message.channel.send("Incomplete command. Please refer to the first message.")
+            # add disconnect & connect here
 
     async def add_key(name, key):
         with open("/home/aoi/Documents/serverconf/keys.cfg", "r") as k:
