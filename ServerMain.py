@@ -16,11 +16,11 @@ class server_communication:
     def __init__(self):
         self.webhook = discord.Webhook.partial(1018730456860065853,'ff9cqgo8AHb1HRBr7eoBlGFXuw-djbw3Hdp7QaFY6HHlCd-Oe-I4f4R48Lyda1Zs86MY', adapter=discord.RequestsWebhookAdapter())
         self.messages = []
-        self.messagethread = threading.Thread(target=self.message_thread, daemon=True)
-        self.messagethread.start()
-        threading.Thread(target=self.queue_thread, daemon=True).start()
+        self.message_thread = threading.Thread(target=self.messageThread, daemon=True)
+        self.message_thread.start()
+        threading.Thread(target=self.queueThread, daemon=True).start()
 
-    async def server_send(self, text, player_name = None):
+    async def sendServer(self, text, player_name = None):
         try:
             if not player_name:
                 await self.webhook.send(text, username="Minccraft Message Bot", avatar_url=r"https://cdn.discordapp.com/avatars/1141068500278976732/e0ee5705ed984d71862bc078ffef415c.webp?size=80")
@@ -29,7 +29,7 @@ class server_communication:
         except:
             pass
 
-    def message_thread(self):
+    def messageThread(self):
             global get_players
             for item in serverprocess.stdout:
                 try:
@@ -38,41 +38,43 @@ class server_communication:
                         item = "<".join(item.split("<")[1:])
                         player_name = item.split(">")[0]
                         text = ">".join(item.split(">")[1:])
-                        if text.lstrip() == "_save\n":
-                            self.save(player_name)
-                            asyncio.run(self.server_send(f"[Server/Save] initiated by {player_name}"))
-                        else:
-                            asyncio.run(self.server_send(text, player_name))
+                        # if text.lstrip() == "_save\n":
+                        #     self.save(player_name)
+                        #     asyncio.run(self.sendServer(f"[Server/Save] initiated by {player_name}"))
+                        # else:
+                        asyncio.run(self.sendServer(text, player_name))
                     elif item.startswith("[Server thread/INFO]: Saving the game"):
                         self.messages.append(('tellraw @a "[SERVER/SAVE] Saving Server . . ."', 0))
-                        asyncio.run(self.server_send("[Server/Save] Saving Server . . ."))
+                        asyncio.run(self.sendServer("[Server/Save] Saving Server . . ."))
                     elif item.startswith("[Server thread/INFO]: Saved the game"):
                         self.messages.append(('tellraw @a "[SERVER/SAVE] Server Saved"', 0))
-                        asyncio.run(self.server_send("[Server/Save] Server Saved"))
+                        asyncio.run(self.sendServer("[Server/Save] Server Saved"))
                     elif "joined the game" in item:
                         get_players += 1
                         print("Player Joined!")
-                        asyncio.run_coroutine_threadsafe(create_embed(), client.loop)
-                        self.check_user(item)
+                        asyncio.run_coroutine_threadsafe(createEmbed(), client.loop)
+                        self.checkUser(item)
                     elif "left the game" in item:
                         if get_players != 0:
                             get_players -= 1
                             print("Player Left!")
-                            asyncio.run_coroutine_threadsafe(create_embed(), client.loop)
+                            asyncio.run_coroutine_threadsafe(createEmbed(), client.loop)
                 except Exception as e:
-                    create_error("Message Thread Error")
+                    createError("Message Thread Error")
 
-    def queue_thread(self):
-        while self.messagethread.is_alive():
+    def queueThread(self):
+        while self.message_thread.is_alive():
             try:
-                messages = self.messages
-                for message in messages:
+                while len(self.messages):
+                    message = self.messages[0]
                     try:
                         if type(message) == tuple:
                             print("Running command: " + message[0])
                             serverprocess.stdin.write(f"{message[0]}\r\n".encode())
-                            if message[1] != 0:
-                                serverprocess.stdin.write(f'tellraw @a "[SERVER/SAVE] initiated by {message[1]}"\r\n'.encode())
+                            # if message[1] != 0:
+                            #     serverprocess.stdin.write(f'tellraw @a "[SERVER/SAVE] initiated by {message[1]}"\r\n'.encode())
+                            if len(message) > 1 and type(message[1]) == function:
+                                message[1]()
                         else:
                             serverprocess.stdin.write(f'tellraw @a "{message}"\r\n'.encode())
                         serverprocess.stdin.flush()
@@ -84,13 +86,13 @@ class server_communication:
                         print("[DEBUG: Queue Thread ValueError]")
                         break
             except:
-                create_error("Queue Thread Error")
+                createError("Queue Thread Error")
             time.sleep(0.01)
         self.messages = []
         asyncio.run_coroutine_threadsafe(stopsession(), client.loop)
 
     def receive(self, author_name, message):
-        if self.messagethread.is_alive():
+        if self.message_thread.is_alive():
             message = "[" + author_name + "] " + message
             print("[DEBUG: DISC TO SERVER] " + message)
             if "\\" in message:
@@ -102,76 +104,85 @@ class server_communication:
             self.messages.append(message)
 
     def stop(self):
-        if self.messagethread.is_alive():
-            self.messages.append(("stop", 0))
+        if self.message_thread.is_alive():
+            self.messages.append(("stop"))
 
     def save(self, author):
-        if self.messagethread.is_alive():
-            self.messages.append(("save-all", author))
+        if self.message_thread.is_alive():
+            self.messages.append(("save-all"))
 
     def pardon(self, name):
-        if self.messagethread.is_alive():
-            self.messages.append((f"pardon {name}", 0))
+        def updateWhitelistTime():
+            whitelist_players[name][1] = time.time()
+            updateWhitelist()
 
-    def check_key(self, key):
-        with open("/home/aoi/Documents/serverconf/keys.cfg", "r") as k:
-            for i in json.load(k):
-                if key == i:
-                    return True
+        if self.message_thread.is_alive():
+            self.messages.append((f"pardon {name}", False))
+
+    def disconnect(self, player_name: str):
+        if self.message_thread.is_alive():
+            self.messages.append((f"kick {player_name} Oops, Amazing!", 0))
+            return True
         return False
 
-    def create_key(self, name):
+    def checkKey(self, key):
+        for i in verification_keys:
+            if key == i:
+                return True
+        return False
+
+    def createKey(self, name):
         from random import randrange
 
         while True:
             key = ""
             for i in range(0, 3):
                 key = key + chr(randrange(65, 91)) + chr(randrange(97, 123))
-            if self.check_key(key):
+            if self.checkKey(key):
                 continue
             break
 
         asyncio.run_coroutine_threadsafe(add_key(name, key), client.loop)
 
-        self.messages.append((f"kick {name} For security reasons, please proceed to #minecraft-verification channel in the discord server and type this key: {key}", 0))
-        self.messages.append((f"ban {name} For security reasons, please proceed to #minecraft-verification channel in the discord server and type this key: {key}", 0))
+        self.messages.append((f"ban {name} For security reasons, please proceed to #minecraft-verification channel in the discord server and type this key: {key}"))
 
-    def check_user(self, name):
+    def checkUser(self, name):
         name = name[22:].split(" joined the game")[0]
 
-        with open("/home/aoi/Documents/serverconf/whitelist.cfg", "r") as k:
-            keys = json.load(k)
+        if name in whitelist_players:
+            # To implement
 
-        if name in keys:
-            if keys[name][1] == None:
+            if whitelist_players[name][1] == None:
                 pass
             pass
         else:
-            self.create_key(name)
+            self.createKey(name)
 
-def check_author(id_author):
+def checkAuthor(id_author):
     if id_author == 413231303534837762:
         return True
     return False
 
-def check_worker():
+def checkWorker():
     for i in threading.enumerate():
         if i.name == "BACKUP_WORKER":
             return True
     return False
 
-def help_embed():
+def helpEmbed():
     embed = discord.Embed(title="**List of commands**", description="These are the commands use to manage your minecraft server accounts")
     embed.colour = discord.Colour.blue()
     embed.add_field(name="**list**", value="Get the list of your verified accounts", inline=False)
-    embed.add_field(name="**update**", value="Update your account's password. Do note, only numbers are allowed (0069 or 5.23 is also not allowed). Here is an example for this command:", inline=False)
-    embed.add_field(name="\u200B", value="update John_Gwapo 9112001", inline=False)
-    embed.add_field(name="**remove**", value="Remove an account from the server's whitelist. Here is an example for this command:", inline=False)
+    embed.add_field(name="**connect**", value="Allow player to connect for 5 mins", inline=False)
+    embed.add_field(name="\u200B", value="connect John_Gwapo", inline=False)
+    embed.add_field(name="**disconnect**", value="Kick player from server", inline=False)
+    embed.add_field(name="\u200B", value="disconnect John_Gwapo", inline=False)
+    embed.add_field(name="**remove**", value="Remove an account from the server's whitelist.", inline=False)
     embed.add_field(name="\u200B", value="remove John_Gwapo", inline=False)
 
     return embed
 
-async def create_embed(Offline = False):
+async def createEmbed(Offline = False):
     print("Embed Creation")
 
     embed = discord.Embed(title="**Keith-Sama's Server**", description=f"***{MINECRAFT_VERSION}***")
@@ -197,11 +208,11 @@ async def create_embed(Offline = False):
     except Exception as e:
         print(f"EMBED ERROR\n{e}")
 
-async def command_delete(message):
+async def commandDelete(message):
     if not str(message.channel).startswith("Direct Message"):
         await message.channel.last_message.delete()
 
-def log_internet():
+def logInternet():
     global last_lag
     if not sess_over:
         from datetime import datetime
@@ -209,7 +220,7 @@ def log_internet():
         with open("/home/aoi/Documents/serverconf/net_log.cfg", "a") as w:
             w.write(f"\n{last_lag}")
 
-def create_error(fileName: str):
+def createError(fileName: str):
     import traceback
     fileName = datetime.now().strftime("[%Y-%m-%d %H-%M-%S]") + f" {fileName}"
     currentName = f"{fileName}.log"
@@ -224,13 +235,34 @@ def create_error(fileName: str):
             currentIndex += 1
             currentName = f"{fileName} {currentIndex}.log"
 
-def update_keys():
-    with open(os.path.join(__WORKING_DIRECTORY__, "server", "keys.cfg"), "w") as fp:
-        json.dump(verification_keys, fp)
+class WriteLock:
+    def __init__(self) -> None:
+        self.condition = threading.Condition(threading.Lock())
+        self.writing = False
 
-def update_whitelist():
-    with open(os.path.join(__WORKING_DIRECTORY__, "configs", "whitelist.cfg"), "w") as fp:
-        json.dump(whitelist_players, fp)
+    def __enter__(self):
+        with self.condition:
+            while self.writing:
+                self.condition.wait()
+            self.writing = True
+    
+    def __exit__(self, exc_type, exc_value, traceback):
+        with self.condition:
+            self.writing = False
+            self.condition.notify()
+
+verification_lock = WriteLock()
+whitelist_lock = WriteLock()
+
+def updateKeys():
+    with verification_lock:
+        with open(os.path.join(__WORKING_DIRECTORY__, "server", "keys.cfg"), "w") as fp:
+            json.dump(verification_keys, fp)
+
+def updateWhitelist():
+    with whitelist_lock:
+        with open(os.path.join(__WORKING_DIRECTORY__, "configs", "whitelist.cfg"), "w") as fp:
+            json.dump(whitelist_players, fp)
 
 if __name__ == '__main__':
     try:
@@ -238,14 +270,17 @@ if __name__ == '__main__':
             verification_keys = json.load(fp)
     except FileNotFoundError as e:
         verification_keys = {}
-        update_keys()
+        updateKeys()
 
     try:
         with open(os.path.join(__WORKING_DIRECTORY__, "configs", "whitelist.cfg"), "r") as fp:
             whitelist_players = json.load(fp)
     except FileNotFoundError as e:
         whitelist_players = {}
-        update_whitelist()
+        updateWhitelist()
+
+    with open(os.path.join(__WORKING_DIRECTORY__, "logs", "net_log.cfg"), "r") as r:
+        last_lag = r.read().split("\n")[-1]
  
     serverprocess = subprocess.Popen(os.path.join(__WORKING_DIRECTORY__, "server", "Run.sh"), stdout=subprocess.PIPE, stdin=subprocess.PIPE, shell=True)
 
@@ -257,8 +292,6 @@ if __name__ == '__main__':
 
     print("Server Initialized")
 
-    with open(os.path.join(__WORKING_DIRECTORY__, "logs", "net_log.cfg"), "r") as r:
-        last_lag = r.read().split("\n")[-1]
     get_players = 0
     stop_var = False
     sess_over = False
@@ -270,13 +303,13 @@ if __name__ == '__main__':
 
     @client.event
     async def on_disconnect():
-        log_internet()
+        logInternet()
 
     @client.event
     async def on_ready():
         print("Discord Linked!")
 
-        await create_embed()
+        await createEmbed()
 
     @client.event
     async def on_message(message):
@@ -284,9 +317,9 @@ if __name__ == '__main__':
             return
 
         if message.content == "_stop":
-            if check_author(message.author.id):
+            if checkAuthor(message.author.id):
                 global stop_var
-                await command_delete(message)
+                await commandDelete(message)
 
                 stop_var = True
 
@@ -295,36 +328,36 @@ if __name__ == '__main__':
                 return
 
         if message.content == "_restartserver":
-            if check_author(message.author.id):
-                await command_delete(message)
+            if checkAuthor(message.author.id):
+                await commandDelete(message)
 
                 communicator.stop()
 
                 return
 
-        if message.content == "_backup":
-            if check_author(message.author.id):
-                await command_delete(message)
+        # if message.content == "_backup":
+        #     if checkAuthor(message.author.id):
+        #         await commandDelete(message)
 
-                if check_worker():
-                    await message.channel.send("A worker is currently backing up the server")
-                    return
+        #         if checkWorker():
+        #             await message.channel.send("A worker is currently backing up the server")
+        #             return
 
-                def double_backup():
-                    from os import system
-                    system(r"cp -r '/home/aoi/Documents/Server 1.20.1/world' /home/aoi/Documents/ServerBackups")
-                threading.Thread(target=double_backup, name="BACKUP_WORKER").start()
+        #         def double_backup():
+        #             from os import system
+        #             system(r"cp -r '/home/aoi/Documents/Server 1.20.1/world' /home/aoi/Documents/ServerBackups")
+        #         threading.Thread(target=double_backup, name="BACKUP_WORKER").start()
 
-                return
+        #         return
 
-        if message.content == "_save":
-            await command_delete(message)
+        # if message.content == "_save":
+        #     await commandDelete(message)
 
-            communicator.save(message.author.name)
+        #     communicator.save(message.author.name)
 
-            await message.channel.send("[Server/Save] initiated by <@" + str(message.author.id) + ">")
+        #     await message.channel.send("[Server/Save] initiated by <@" + str(message.author.id) + ">")
 
-            return
+        #     return
 
         if message.channel.id == 848778022915670026:
             sentmessage = message.content
@@ -354,11 +387,11 @@ if __name__ == '__main__':
 
             whitelist_players.update({player_name: [message.author.id, None]})
 
-            update_whitelist()
+            updateWhitelist()
 
             verification_keys.pop(message.content)
 
-            update_keys()
+            updateKeys()
 
             communicator.pardon(player_name)
 
@@ -366,12 +399,15 @@ if __name__ == '__main__':
 
             if message.author.dm_channel == None:
                 dmchannel = await message.author.create_dm()
-                await dmchannel.send(embed=help_embed())
+                await dmchannel.send(embed=helpEmbed())
             else:
                 dmchannel = message.author.dm_channel
 
             await dmchannel.send(f"Player `{player_name}` is linked to your discord!")
         elif not hasattr(message.channel, "guild"):
+            def isNotFound(player):
+                return not player in whitelist_players or whitelist_players[player][0] != message.author.id
+
             if message.content == "list":
                 response = []
                 for name in whitelist_players:
@@ -381,18 +417,38 @@ if __name__ == '__main__':
                     await message.channel.send("There are no accounts linked to this discord account.")
                     return
                 await message.channel.send("Here are your list of accounts\n\n" + "\n".join(response))
-            if message.content.startswith("remove"):
+            elif message.content.startswith("remove"):
                 try:
-                    text = message.content.split(" ")
-                    if not text[1] in whitelist_players or whitelist_players[text[1]][0] != message.author.id:
-                        await message.channel.send(f"This account `{text[1]}` is not found")
+                    player = message.content.split(" ")[1]
+                    if isNotFound(player):
+                        await message.channel.send(f"This account `{player}` is not found")
                         return
-                    whitelist_players.pop(text[1])
-                    update_whitelist()
-                    await message.channel.send(f"Account {text[1]} successfully removed!")
+                    whitelist_players.pop(player)
+                    updateWhitelist()
+                    await message.channel.send(f"Account {player} successfully removed!")
                 except IndexError:
-                    await message.channel.send("Incomplete command. Please refer to the first message.")
-            # add disconnect & connect here
+                    await message.channel.send("Missing player name. Type \"help\" to check for the command")
+            elif message.content.startswith("disconnect"):
+                try:
+                    player = message.content.split(" ")[1]
+                    if isNotFound(player):
+                        await message.channel.send(f"This account `{player}` is not found")
+                        return
+                    # disconnect
+                except IndexError:
+                    await message.channel.send("Missing player name. Type \"help\" to check for the command")
+            elif message.content.startswith("connect"):
+                try:
+                    player = message.content.split(" ")[1]
+                    if isNotFound(player):
+                        await message.channel.send(f"This account `{player}` is not found")
+                        return
+                    # connect
+                except IndexError:
+                    await message.channel.send("Missing player name. Type \"help\" to check for the command")
+            else:
+                await message.channel.send("Command not found. Type \"help\" to check for the command")
+
 
     async def add_key(name, key):
         with open("/home/aoi/Documents/serverconf/keys.cfg", "r") as k:
@@ -407,7 +463,7 @@ if __name__ == '__main__':
         global sess_over
         try:
             sess_over = True
-            await create_embed(True)
+            await createEmbed(True)
             await client.close()
         except RuntimeError:
             pass
@@ -419,7 +475,7 @@ if __name__ == '__main__':
             client.run("MTE0MTA2ODUwMDI3ODk3NjczMg.GECgVY.uZJ3JsQpBeLY_3Z1SPR4rlXCLgJkcx4BXn3U3Q")
         except ClientConnectorError:
             print("Not Connnected! Retrying")
-        log_internet()
+        logInternet()
 
     print("Ended")
 
