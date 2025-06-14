@@ -69,10 +69,11 @@ class server_communication:
                     message = self.messages[0]
                     try:
                         if type(message) == tuple:
+                            if len(message) == 3 and type(message[1]) == float and message[1] - whitelist_players[message[2]] < 300:
+                                self.messages.pop(0)
+                                continue
                             print("Running command: " + message[0])
                             serverprocess.stdin.write(f"{message[0]}\r\n".encode())
-                            # if message[1] != 0:
-                            #     serverprocess.stdin.write(f'tellraw @a "[SERVER/SAVE] initiated by {message[1]}"\r\n'.encode())
                             if len(message) > 1 and type(message[1]) == function:
                                 message[1]()
                         else:
@@ -117,11 +118,11 @@ class server_communication:
             updateWhitelist()
 
         if self.message_thread.is_alive():
-            self.messages.append((f"pardon {name}", False))
+            self.messages.append((f"pardon {name}", updateWhitelistTime))
 
     def disconnect(self, player_name: str):
         if self.message_thread.is_alive():
-            self.messages.append((f"kick {player_name} Oops, Amazing!", 0))
+            self.messages.append((f"kick {player_name} Oops, Amazing!"))
             return True
         return False
 
@@ -142,21 +143,24 @@ class server_communication:
                 continue
             break
 
-        asyncio.run_coroutine_threadsafe(add_key(name, key), client.loop)
+        verification_keys.update({key: name})
+        updateKeys()
 
         self.messages.append((f"ban {name} For security reasons, please proceed to #minecraft-verification channel in the discord server and type this key: {key}"))
 
     def checkUser(self, name):
         name = name[22:].split(" joined the game")[0]
 
-        if name in whitelist_players:
-            # To implement
-
-            if whitelist_players[name][1] == None:
-                pass
-            pass
-        else:
-            self.createKey(name)
+        try:
+            if name in whitelist_players:
+                if time.time() - whitelist_players[name][1] >= 300:
+                    self.messages.append((
+                        # Ban player command
+                    ))
+            else:
+                self.createKey(name)
+        except KeyError:
+            print("[ERROR] KeyError at communicator.checkUser")
 
 def checkAuthor(id_author):
     if id_author == 413231303534837762:
@@ -241,15 +245,15 @@ class WriteLock:
         self.writing = False
 
     def __enter__(self):
-        with self.condition:
-            while self.writing:
-                self.condition.wait()
-            self.writing = True
+        self.condition.acquire()
+        while self.writing:
+            self.condition.wait()
+        self.writing = True
     
     def __exit__(self, exc_type, exc_value, traceback):
-        with self.condition:
-            self.writing = False
-            self.condition.notify()
+        self.writing = False
+        self.condition.notify()
+        self.condition.release()
 
 verification_lock = WriteLock()
 whitelist_lock = WriteLock()
@@ -385,7 +389,7 @@ if __name__ == '__main__':
             if player_name == None:
                 return
 
-            whitelist_players.update({player_name: [message.author.id, None]})
+            whitelist_players.update({player_name: [message.author.id, 0]})
 
             updateWhitelist()
 
@@ -424,6 +428,7 @@ if __name__ == '__main__':
                         await message.channel.send(f"This account `{player}` is not found")
                         return
                     whitelist_players.pop(player)
+                    communicator.disconnect(player)
                     updateWhitelist()
                     await message.channel.send(f"Account {player} successfully removed!")
                 except IndexError:
@@ -448,16 +453,6 @@ if __name__ == '__main__':
                     await message.channel.send("Missing player name. Type \"help\" to check for the command")
             else:
                 await message.channel.send("Command not found. Type \"help\" to check for the command")
-
-
-    async def add_key(name, key):
-        with open("/home/aoi/Documents/serverconf/keys.cfg", "r") as k:
-            keys = json.load(k)
-
-        keys.update({key: name})
-
-        with open("/home/aoi/Documents/serverconf/keys.cfg", "w") as k:
-            json.dump(keys, k)
 
     async def stopsession():
         global sess_over
