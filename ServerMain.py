@@ -69,6 +69,7 @@ class server_communication:
                     message = self.messages[0]
                     try:
                         if type(message) == tuple:
+                            # might error with dict race conditions
                             if len(message) == 3 and type(message[1]) == float and message[1] - whitelist_players[message[2]] < 300:
                                 self.messages.pop(0)
                                 continue
@@ -120,6 +121,18 @@ class server_communication:
         if self.message_thread.is_alive():
             self.messages.append((f"pardon {name}", updateWhitelistTime))
 
+    def removeUser(self, player_name: str):
+        whitelist_players.pop(player_name)
+        communicator.disconnect(player_name)
+        updateWhitelist()
+
+        if self.message_thread.is_alive():
+            self.messages.append((f"pardon {player_name}"))
+
+    def connect(self, player_name: str):
+        whitelist_players[player_name][1] = time.time()
+        updateWhitelist()
+
     def disconnect(self, player_name: str):
         if self.message_thread.is_alive():
             self.messages.append((f"kick {player_name} Oops, Amazing!"))
@@ -150,13 +163,31 @@ class server_communication:
 
     def checkUser(self, name):
         name = name[22:].split(" joined the game")[0]
-
         try:
             if name in whitelist_players:
+                async def noticeMessage(message: str):
+                    user = await client.get_or_fetch_user(whitelist_players[name][0])
+                    if user:
+                        dm_channel = user.dm_channel
+                        if not dm_channel:
+                            dm_channel = await user.create_dm()
+                        await dm_channel.send(message)
+
                 if time.time() - whitelist_players[name][1] >= 300:
-                    self.messages.append((
-                        # Ban player command
-                    ))
+                    self.messages.append((f"ban {name} Before logging in, please check your DMs in discord.", time.time(), name))
+                    asyncio.run_coroutine_threadsafe(noticeMessage(
+                        f"Are you trying to connect as {name}?\n\n" +
+                        "If so, type the following to whitelist your account to the server for 5 mins:\n" +
+                        f"`connect {name}`\n\n\n" +
+                        "To view all available commands, use `help`"
+                    ), client.loop)
+                else:
+                    asyncio.run_coroutine_threadsafe(noticeMessage(
+                        f"Did you just join the server as {name}?\n\n" +
+                        "If this is not you, you can type the following to disconnect the user:\n" +
+                        f"`disconnect {name}`\n\n\n" +
+                        "To view all available commands, use `help`"
+                    ), client.loop)
             else:
                 self.createKey(name)
         except KeyError:
@@ -427,32 +458,32 @@ if __name__ == '__main__':
                     if isNotFound(player):
                         await message.channel.send(f"This account `{player}` is not found")
                         return
-                    whitelist_players.pop(player)
-                    communicator.disconnect(player)
-                    updateWhitelist()
+                    communicator.removeUser(player)
                     await message.channel.send(f"Account {player} successfully removed!")
                 except IndexError:
-                    await message.channel.send("Missing player name. Type \"help\" to check for the command")
+                    await message.channel.send("Missing player name. Type `help` to check for the command")
             elif message.content.startswith("disconnect"):
                 try:
                     player = message.content.split(" ")[1]
                     if isNotFound(player):
                         await message.channel.send(f"This account `{player}` is not found")
                         return
-                    # disconnect
+                    communicator.disconnect(player)
+                    await message.channel.send(f"Disconnection request for {player} processed!")
                 except IndexError:
-                    await message.channel.send("Missing player name. Type \"help\" to check for the command")
+                    await message.channel.send("Missing player name. Type `help` to check for the command")
             elif message.content.startswith("connect"):
                 try:
                     player = message.content.split(" ")[1]
                     if isNotFound(player):
                         await message.channel.send(f"This account `{player}` is not found")
                         return
-                    # connect
+                    communicator.connect(player)
+                    await message.channel.send(f"{player} can now join the server for 5 mins!")
                 except IndexError:
-                    await message.channel.send("Missing player name. Type \"help\" to check for the command")
+                    await message.channel.send("Missing player name. Type `help` to check for the command")
             else:
-                await message.channel.send("Command not found. Type \"help\" to check for the command")
+                await message.channel.send("Command not found. Type `help` to check for the command")
 
     async def stopsession():
         global sess_over
