@@ -1,5 +1,5 @@
 import threading, subprocess, asyncio, sys, time, json, os
-from datetime import datetime
+from datetime import datetime, timedelta
 
 sys.path.append(r"/home/aoi/Documents/lib")
 
@@ -9,16 +9,41 @@ from aiohttp.client_exceptions import ClientConnectorError
 __WORKING_DIRECTORY__ = os.path.dirname(os.path.abspath(__file__))
 
 
-MINECRAFT_VERSION = "Java Vanilla 1.21.5"
+MINECRAFT_VERSION = "Java Vanilla 1.21.6"
 
 
-class server_communication:
+class WriteLock:
+    def __init__(self) -> None:
+        self.condition = threading.Condition(threading.Lock())
+        self.writing = False
+
+    def __enter__(self):
+        self.condition.acquire()
+        while self.writing:
+            self.condition.wait()
+        self.writing = True
+    
+    def __exit__(self, exc_type, exc_value, traceback):
+        self.writing = False
+        self.condition.notify()
+        self.condition.release()
+
+    # Wait if backup is on
+    async def waitBackup(self):
+        while self.condition.acquire(blocking=False):
+            await asyncio.sleep(0.3)
+        self.writing = True
+
+class ServerCommunication:
     def __init__(self):
         self.webhook = discord.Webhook.partial(1018730456860065853,'ff9cqgo8AHb1HRBr7eoBlGFXuw-djbw3Hdp7QaFY6HHlCd-Oe-I4f4R48Lyda1Zs86MY', adapter=discord.RequestsWebhookAdapter())
         self.messages = []
+        self.backupLock = WriteLock()
+        self.savingLock = threading.Condition(threading.Lock())
         self.message_thread = threading.Thread(target=self.messageThread, daemon=True)
         self.message_thread.start()
         threading.Thread(target=self.queueThread, daemon=True).start()
+        threading.Thread(target=self.backupThread, daemon=True).start()
 
     async def sendServer(self, text, player_name = None):
         try:
@@ -43,12 +68,14 @@ class server_communication:
                         #     asyncio.run(self.sendServer(f"[Server/Save] initiated by {player_name}"))
                         # else:
                         asyncio.run(self.sendServer(text, player_name))
-                    elif item.startswith("[Server thread/INFO]: Saving the game"):
-                        self.messages.append(('tellraw @a "[SERVER/SAVE] Saving Server . . ."', 0))
-                        asyncio.run(self.sendServer("[Server/Save] Saving Server . . ."))
+                    # elif item.startswith("[Server thread/INFO]: Saving the game"):
+                    #     self.messages.append(('tellraw @a "[SERVER/SAVE] Saving Server . . ."', 0))
+                    #     asyncio.run(self.sendServer("[Server/Save] Saving Server . . ."))
                     elif item.startswith("[Server thread/INFO]: Saved the game"):
-                        self.messages.append(('tellraw @a "[SERVER/SAVE] Server Saved"', 0))
-                        asyncio.run(self.sendServer("[Server/Save] Server Saved"))
+                        # self.messages.append(('tellraw @a "[SERVER/SAVE] Server Saved"', 0))
+                        # asyncio.run(self.sendServer("[Server/Save] Server Saved"))
+                        with self.savingLock:
+                            self.savingLock.notify_all()
                     elif "joined the game" in item:
                         get_players += 1
                         print("Player Joined!")
@@ -69,7 +96,6 @@ class server_communication:
                     message = self.messages[0]
                     try:
                         if type(message) == tuple:
-                            # might error with dict race conditions
                             if len(message) == 3 and type(message[1]) == float and message[1] - whitelist_players[message[2]] < 300:
                                 self.messages.pop(0)
                                 continue
@@ -84,6 +110,9 @@ class server_communication:
                         self.messages.pop(0)
                     except OSError:
                         print("[DEBUG: Queue Thread OSError]")
+                    except KeyError:
+                        print("[DEBUG: Queue Thread KeyError]")
+                        self.messages.pop(0)
                     except ValueError:
                         print("[DEBUG: Queue Thread ValueError]")
                         break
@@ -92,6 +121,61 @@ class server_communication:
             time.sleep(0.01)
         self.messages = []
         asyncio.run_coroutine_threadsafe(stopsession(), client.loop)
+
+    def backupThread(self):
+        from zipfile import ZipFile, ZIP_DEFLATED
+        backupPath = os.path.join(__WORKING_DIRECTORY__, "backups")
+        tempPath = os.path.join(backupPath, "temp.zip")
+        worldPath = os.path.join(__WORKING_DIRECTORY__, "server", "world")
+        lastBackup = None
+
+        if os.path.exists(tempPath):
+            os.remove(tempPath)
+
+        def absFileDate(date: datetime):
+            return os.path.join(backupPath, date.strftime("%y-%m-%d.zip"))
+
+        date = datetime.now()
+        date.replace(hour=0, minute=0, second=0, microsecond=0)
+
+        for i in range(0, 7):
+            if os.path.exists(absFileDate(date)):
+                lastBackup = date
+                break
+            date -= timedelta(days=1)
+
+        while self.message_thread.is_alive():
+            date = datetime.now()
+            date.replace(hour=0, minute=0, second=0, microsecond=0)
+
+            if not lastBackup or lastBackup < date - timedelta(days=7):
+                with self.backupLock:
+                    self.messages.append(("save-off"))
+                    with self.savingLock:
+                        self.messages.append(("save-all"))
+                        self.savingLock.wait()
+                    
+                    threading.current_thread().daemon = False
+
+                    with ZipFile(tempPath, 'w', compression = ZIP_DEFLATED) as zip:
+                        for dir in os.walk(worldPath):
+                            relFolder = os.path.relpath(dir[0], worldPath)
+                            for i in dir[2]:
+                                zip.write(
+                                    os.path.join(dir[0], i),
+                                    os.path.join(relFolder, i)
+                                )
+                            for i in dir[1]:
+                                zip.mkdir(os.path.join(relFolder, i))
+
+                    self.messages.append(("save-on"))
+
+                    os.rename(tempPath, absFileDate(date))
+                    lastBackup = date
+
+                    threading.current_thread().daemon = True
+            
+            time.sleep(86400)
 
     def receive(self, author_name, message):
         if self.message_thread.is_alive():
@@ -107,11 +191,12 @@ class server_communication:
 
     def stop(self):
         if self.message_thread.is_alive():
+            self.backupLock.waitBackup()
             self.messages.append(("stop"))
 
-    def save(self, author):
-        if self.message_thread.is_alive():
-            self.messages.append(("save-all"))
+    # def save(self, author):
+    #     if self.message_thread.is_alive():
+    #         self.messages.append(("save-all"))
 
     def pardon(self, name):
         def updateWhitelistTime():
@@ -270,22 +355,6 @@ def createError(fileName: str):
             currentIndex += 1
             currentName = f"{fileName} {currentIndex}.log"
 
-class WriteLock:
-    def __init__(self) -> None:
-        self.condition = threading.Condition(threading.Lock())
-        self.writing = False
-
-    def __enter__(self):
-        self.condition.acquire()
-        while self.writing:
-            self.condition.wait()
-        self.writing = True
-    
-    def __exit__(self, exc_type, exc_value, traceback):
-        self.writing = False
-        self.condition.notify()
-        self.condition.release()
-
 verification_lock = WriteLock()
 whitelist_lock = WriteLock()
 
@@ -330,7 +399,7 @@ if __name__ == '__main__':
     get_players = 0
     stop_var = False
     sess_over = False
-    communicator = server_communication()
+    communicator = ServerCommunication()
 
     intents = discord.Intents.default()
     intents.members = True
