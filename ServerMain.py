@@ -1,5 +1,6 @@
 import threading, subprocess, asyncio, sys, time, json, os
 from datetime import datetime, timedelta
+from types import FunctionType
 
 sys.path.append(r"/home/aoi/Documents/lib")
 
@@ -101,7 +102,7 @@ class ServerCommunication:
                                 continue
                             print("Running command: " + message[0])
                             serverprocess.stdin.write(f"{message[0]}\r\n".encode())
-                            if len(message) > 1 and type(message[1]) == function:
+                            if len(message) > 1 and isinstance(message[1], FunctionType):
                                 message[1]()
                         else:
                             serverprocess.stdin.write(f'tellraw @a "{message}"\r\n'.encode())
@@ -337,7 +338,7 @@ def logInternet():
     if not sess_over:
         from datetime import datetime
         last_lag = datetime.now().strftime("%I:%M %p | %b %d, %Y")
-        with open("/home/aoi/Documents/serverconf/net_log.log", "a") as w:
+        with open(os.path.join(__WORKING_DIRECTORY__, "logs", "net_log.log"), "a") as w:
             w.write(f"\n{last_lag}")
 
 def createError(fileName: str):
