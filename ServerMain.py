@@ -189,9 +189,9 @@ class ServerCommunication:
                 message = "\\n".join(message.split("\n"))
             self.messages.append(message)
 
-    def stop(self):
+    async def stop(self):
         if self.message_thread.is_alive():
-            self.backupLock.waitBackup()
+            await self.backupLock.waitBackup()
             self.messages.append(("stop"))
 
     # def save(self, author):
@@ -427,7 +427,7 @@ if __name__ == '__main__':
 
                 stop_var = True
 
-                communicator.stop()
+                await communicator.stop()
 
                 return
 
@@ -435,7 +435,7 @@ if __name__ == '__main__':
             if checkAuthor(message.author.id):
                 await commandDelete(message)
 
-                communicator.stop()
+                await communicator.stop()
 
                 return
 
@@ -565,7 +565,7 @@ if __name__ == '__main__':
 
     print("To loop")
 
-    while communicator.messagethread.is_alive():
+    while communicator.message_thread.is_alive():
         try:
             client.run("MTE0MTA2ODUwMDI3ODk3NjczMg.GECgVY.uZJ3JsQpBeLY_3Z1SPR4rlXCLgJkcx4BXn3U3Q")
         except ClientConnectorError:
