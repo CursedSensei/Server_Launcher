@@ -96,7 +96,7 @@ class ServerCommunication:
                     message = self.messages[0]
                     try:
                         if type(message) == tuple:
-                            if len(message) == 3 and type(message[1]) == float and message[1] - whitelist_players[message[2]] < 300:
+                            if len(message) == 3 and type(message[1]) == float and message[1] - whitelist_players[message[2]][1] < 300:
                                 self.messages.pop(0)
                                 continue
                             print("Running command: " + message[0])
@@ -348,8 +348,10 @@ def createError(fileName: str):
 
     while True:
         try:
-            with open(os.path.join(__WORKING_DIRECTORY__, "logs", currentName), 'x') as fp:
+            path = os.path.join(__WORKING_DIRECTORY__, "logs", currentName)
+            with open(path, 'x') as fp:
                 fp.write(traceback.format_exc())
+            print(f"An error has occurred!\n\nLog File: {path}")
             break
         except FileExistsError:
             currentIndex += 1
