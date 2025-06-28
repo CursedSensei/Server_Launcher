@@ -386,7 +386,7 @@ if __name__ == '__main__':
     with open(os.path.join(__WORKING_DIRECTORY__, "logs", "net_log.cfg"), "r") as r:
         last_lag = r.read().split("\n")[-1]
  
-    serverprocess = subprocess.Popen(os.path.join(__WORKING_DIRECTORY__, "server", "Run.sh"), stdout=subprocess.PIPE, stdin=subprocess.PIPE, shell=True)
+    serverprocess = subprocess.Popen(os.path.join(__WORKING_DIRECTORY__, "server", "Run.sh"), stdout=subprocess.PIPE, stdin=subprocess.PIPE, shell=True, cwd=os.path.join(__WORKING_DIRECTORY__, "server"))
 
     for items in serverprocess.stdout:
         items = str(items)
