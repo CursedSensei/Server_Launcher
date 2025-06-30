@@ -124,59 +124,62 @@ class ServerCommunication:
         asyncio.run_coroutine_threadsafe(stopsession(), client.loop)
 
     def backupThread(self):
-        from zipfile import ZipFile, ZIP_DEFLATED
-        backupPath = os.path.join(__WORKING_DIRECTORY__, "backups")
-        tempPath = os.path.join(backupPath, "temp.zip")
-        worldPath = os.path.join(__WORKING_DIRECTORY__, "server", "world")
-        lastBackup = None
+        try:
+            from zipfile import ZipFile, ZIP_DEFLATED
+            backupPath = os.path.join(__WORKING_DIRECTORY__, "backups")
+            tempPath = os.path.join(backupPath, "temp.zip")
+            worldPath = os.path.join(__WORKING_DIRECTORY__, "server", "world")
+            lastBackup = None
 
-        if os.path.exists(tempPath):
-            os.remove(tempPath)
+            if os.path.exists(tempPath):
+                os.remove(tempPath)
 
-        def absFileDate(date: datetime):
-            return os.path.join(backupPath, date.strftime("%y-%m-%d.zip"))
+            def absFileDate(date: datetime):
+                return os.path.join(backupPath, date.strftime("%y-%m-%d.zip"))
 
-        date = datetime.now()
-        date.replace(hour=0, minute=0, second=0, microsecond=0)
-
-        for i in range(0, 7):
-            if os.path.exists(absFileDate(date)):
-                lastBackup = date
-                break
-            date -= timedelta(days=1)
-
-        while self.message_thread.is_alive():
             date = datetime.now()
             date.replace(hour=0, minute=0, second=0, microsecond=0)
 
-            if not lastBackup or lastBackup < date - timedelta(days=7):
-                with self.backupLock:
-                    self.messages.append(("save-off"))
-                    with self.savingLock:
-                        self.messages.append(("save-all"))
-                        self.savingLock.wait()
-                    
-                    threading.current_thread().daemon = False
-
-                    with ZipFile(tempPath, 'w', compression = ZIP_DEFLATED) as zip:
-                        for dir in os.walk(worldPath):
-                            relFolder = os.path.relpath(dir[0], worldPath)
-                            for i in dir[2]:
-                                zip.write(
-                                    os.path.join(dir[0], i),
-                                    os.path.join(relFolder, i)
-                                )
-                            for i in dir[1]:
-                                zip.mkdir(os.path.join(relFolder, i))
-
-                    self.messages.append(("save-on"))
-
-                    os.rename(tempPath, absFileDate(date))
+            for i in range(0, 7):
+                if os.path.exists(absFileDate(date)):
                     lastBackup = date
+                    break
+                date -= timedelta(days=1)
 
-                    threading.current_thread().daemon = True
-            
-            time.sleep(86400)
+            while self.message_thread.is_alive():
+                date = datetime.now()
+                date.replace(hour=0, minute=0, second=0, microsecond=0)
+
+                if not lastBackup or lastBackup < date - timedelta(days=7):
+                    with self.backupLock:
+                        self.messages.append(("save-off"))
+                        with self.savingLock:
+                            self.messages.append(("save-all"))
+                            self.savingLock.wait()
+                        
+                        threading.current_thread().daemon = False
+
+                        with ZipFile(tempPath, 'w', compression = ZIP_DEFLATED) as zip:
+                            for dir in os.walk(worldPath):
+                                relFolder = os.path.relpath(dir[0], worldPath)
+                                for i in dir[2]:
+                                    zip.write(
+                                        os.path.join(dir[0], i),
+                                        os.path.join(relFolder, i)
+                                    )
+                                for i in dir[1]:
+                                    zip.mkdir(os.path.join(relFolder, i))
+
+                        self.messages.append(("save-on"))
+
+                        os.rename(tempPath, absFileDate(date))
+                        lastBackup = date
+
+                        threading.current_thread().daemon = True
+                
+                time.sleep(86400)
+        except:
+            createError("Backup Scheduler Error")
 
     def receive(self, author_name, message):
         if self.message_thread.is_alive():
