@@ -101,7 +101,7 @@ class ServerCommunication:
                                 self.messages.pop(0)
                                 continue
                             else:
-                                serverprocess.stdin.write(f"kick{message[3:]}\r\n".encode())
+                                serverprocess.stdin.write(f"kick{message[0][3:]}\r\n".encode())
                             print("Running command: " + message[0])
                             serverprocess.stdin.write(f"{message[0]}\r\n".encode())
                             if len(message) > 1 and isinstance(message[1], FunctionType):
