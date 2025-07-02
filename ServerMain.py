@@ -100,7 +100,7 @@ class ServerCommunication:
                             if len(message) == 3 and type(message[1]) == float and message[1] - whitelist_players[message[2]][1] < 300:
                                 self.messages.pop(0)
                                 continue
-                            else:
+                            elif len(message) == 3 and message[0].startswith("ban"):
                                 serverprocess.stdin.write(f"kick{message[0][3:]}\r\n".encode())
                             print("Running command: " + message[0])
                             serverprocess.stdin.write(f"{message[0]}\r\n".encode())
@@ -265,7 +265,7 @@ class ServerCommunication:
                     self.messages.append((f"ban {name} Before logging in, please check your DMs in discord.", time.time(), name))
                     asyncio.run_coroutine_threadsafe(noticeMessage(
                         messageEmbed(
-                            (f"`connect {name}`", "\nTo view all available commands, use `help`", False),
+                            (f"`connect {name}`\n", "To view all available commands, use `help`", False),
                             title=f"Are you trying to connect as **{name}**?",
                             description=f"If so, type the following to whitelist your account to the server for 5 mins:"
                         )
@@ -273,7 +273,7 @@ class ServerCommunication:
                 else:
                     asyncio.run_coroutine_threadsafe(noticeMessage(
                         messageEmbed(
-                            (f"`disconnect {name}`", "\nTo view all available commands, use `help`", False),
+                            (f"`disconnect {name}`\n", "To view all available commands, use `help`", False),
                             title=f"Did you just join the server as **{name}**?",
                             description=f"If this is not you, you can type the following to disconnect the user:"
                         )
@@ -300,7 +300,7 @@ def messageEmbed(
     description: str | None = None,
     colour: discord.Colour | None = None
 ) -> discord.Embed:
-    embed = discord.Embed(title=title, description=description)
+    embed = discord.Embed(title=title if title else discord.embeds.EmptyEmbed, description=description if description else discord.embeds.EmptyEmbed)
     embed.colour = colour if colour else discord.Colour.blue()
 
     for i in fields:
