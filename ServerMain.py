@@ -100,6 +100,8 @@ class ServerCommunication:
                             if len(message) == 3 and type(message[1]) == float and message[1] - whitelist_players[message[2]][1] < 300:
                                 self.messages.pop(0)
                                 continue
+                            else:
+                                serverprocess.stdin.write(f"kick{message[3:]}\r\n".encode())
                             print("Running command: " + message[0])
                             serverprocess.stdin.write(f"{message[0]}\r\n".encode())
                             if len(message) > 1 and isinstance(message[1], FunctionType):
@@ -156,8 +158,6 @@ class ServerCommunication:
                         with self.savingLock:
                             self.messages.append(("save-all",))
                             self.savingLock.wait()
-                        
-                        threading.current_thread().daemon = False
 
                         with ZipFile(tempPath, 'w', compression = ZIP_DEFLATED) as zip:
                             for dir in os.walk(worldPath):
@@ -174,8 +174,6 @@ class ServerCommunication:
 
                         os.rename(tempPath, absFileDate(date))
                         lastBackup = date
-
-                        threading.current_thread().daemon = True
                 
                 time.sleep(86400)
         except:
@@ -244,6 +242,7 @@ class ServerCommunication:
         verification_keys.update({key: name})
         updateKeys()
 
+        self.messages.append((f"kick {name} For security reasons, please proceed to #minecraft-verification channel in the discord server and type this key: {key}",))
         self.messages.append((f"ban {name} For security reasons, please proceed to #minecraft-verification channel in the discord server and type this key: {key}",))
 
     def checkUser(self, name):
@@ -293,18 +292,31 @@ def checkWorker():
             return True
     return False
 
-def helpEmbed():
-    embed = discord.Embed(title="**List of commands**", description="These are the commands use to manage your minecraft server accounts")
+def messageEmbed(
+    *fields: tuple[str, str, bool],
+    title: str | None = None,
+    description: str | None = None
+) -> discord.Embed:
+    embed = discord.Embed(title=title, description=description)
     embed.colour = discord.Colour.blue()
-    embed.add_field(name="**list**", value="Get the list of your verified accounts", inline=False)
-    embed.add_field(name="**connect**", value="Allow player to connect for 5 mins", inline=False)
-    embed.add_field(name="\u200B", value="connect John_Gwapo", inline=False)
-    embed.add_field(name="**disconnect**", value="Kick player from server", inline=False)
-    embed.add_field(name="\u200B", value="disconnect John_Gwapo", inline=False)
-    embed.add_field(name="**remove**", value="Remove an account from the server's whitelist.", inline=False)
-    embed.add_field(name="\u200B", value="remove John_Gwapo", inline=False)
+
+    for i in fields:
+        embed.add_field(name=i[0], value=i[1], inline=i[2])
 
     return embed
+
+def helpEmbed():
+    return messageEmbed(
+        ("**list**", "Get the list of your verified accounts", False),
+        ("**connect**", "Allow player to connect for 5 mins", False),
+        ("\u200B", "`connect John_Gwapo`", False),
+        ("**disconnect**", "Kick player from server", False),
+        ("\u200B", "`disconnect John_Gwapo`", False),
+        ("**remove**", "Remove an account from the server's whitelist.", False),
+        ("\u200B", "`remove John_Gwapo`", False),
+        title="**List of commands**",
+        description="These are the commands use to manage your minecraft server accounts",
+    )
 
 async def createEmbed(Offline = False):
     print("Embed Creation")
