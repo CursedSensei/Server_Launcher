@@ -265,7 +265,8 @@ class ServerCommunication:
                     self.messages.append((f"ban {name} Before logging in, please check your DMs in discord.", time.time(), name))
                     asyncio.run_coroutine_threadsafe(noticeMessage(
                         messageEmbed(
-                            (f"`connect {name}`", "\u200BTo view all available commands, use `help`", False),
+                            (f"`connect {name}`", "", False),
+                            ("\u200B", "To view all available commands, use `help`", False),
                             title=f"Are you trying to connect as **{name}**?",
                             description=f"If so, type the following to whitelist your account to the server for 5 mins:"
                         )
@@ -273,7 +274,8 @@ class ServerCommunication:
                 else:
                     asyncio.run_coroutine_threadsafe(noticeMessage(
                         messageEmbed(
-                            (f"`disconnect {name}`", "\u200BTo view all available commands, use `help`", False),
+                            (f"`disconnect {name}`", "", False),
+                            ("\u200B", "To view all available commands, use `help`", False),
                             title=f"Did you just join the server as **{name}**?",
                             description=f"If this is not you, you can type the following to disconnect the user:"
                         )
