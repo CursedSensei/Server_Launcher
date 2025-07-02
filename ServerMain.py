@@ -218,10 +218,6 @@ class ServerCommunication:
         if self.message_thread.is_alive():
             self.messages.append((f"pardon {player_name}"))
 
-    def connect(self, player_name: str):
-        whitelist_players[player_name][1] = time.time()
-        updateWhitelist()
-
     def disconnect(self, player_name: str):
         if self.message_thread.is_alive():
             self.messages.append((f"kick {player_name} Oops, Amazing!"))
@@ -425,7 +421,7 @@ if __name__ == '__main__':
         await createEmbed()
 
     @client.event
-    async def on_message(message):
+    async def on_message(message: discord.Message):
         if message.author == client.user or message.author.discriminator == "0000":
             return
 
@@ -556,10 +552,12 @@ if __name__ == '__main__':
                     if isNotFound(player):
                         await message.channel.send(f"This account `{player}` is not found")
                         return
-                    communicator.connect(player)
+                    communicator.pardon(player)
                     await message.channel.send(f"{player} can now join the server for 5 mins!")
                 except IndexError:
                     await message.channel.send("Missing player name. Type `help` to check for the command")
+            elif message.content.lstrip() == "help":
+                await message.channel.send(embed=helpEmbed())
             else:
                 await message.channel.send("Command not found. Type `help` to check for the command")
 
