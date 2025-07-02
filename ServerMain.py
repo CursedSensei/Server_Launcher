@@ -267,7 +267,7 @@ class ServerCommunication:
                         messageEmbed(
                             (f"`connect {name}`", "", False),
                             ("\u200B", "To view all available commands, use `help`", False),
-                            title=f"Are you trying to connect as **{name}**?",
+                            title=f"Are you trying to connect as *{name}*?",
                             description=f"If so, type the following to whitelist your account to the server for 5 mins:"
                         )
                     ), client.loop)
@@ -276,7 +276,7 @@ class ServerCommunication:
                         messageEmbed(
                             (f"`disconnect {name}`", "", False),
                             ("\u200B", "To view all available commands, use `help`", False),
-                            title=f"Did you just join the server as **{name}**?",
+                            title=f"Did you just join the server as *{name}*?",
                             description=f"If this is not you, you can type the following to disconnect the user:"
                         )
                     ), client.loop)
@@ -319,14 +319,14 @@ def helpEmbed():
         ("\u200B", "`disconnect John_Gwapo`", False),
         ("**remove**", "Remove an account from the server's whitelist.", False),
         ("\u200B", "`remove John_Gwapo`", False),
-        title="**List of commands**",
+        title="List of commands",
         description="These are the commands use to manage your minecraft server accounts",
     )
 
 async def createEmbed(Offline = False):
     print("Embed Creation")
 
-    embed = discord.Embed(title="**Keith-Sama's Server**", description=f"***{MINECRAFT_VERSION}***")
+    embed = discord.Embed(title="Keith-Sama's Server", description=f"***{MINECRAFT_VERSION}***")
     if Offline:
         embed.colour = discord.Colour.dark_red()
         embed.add_field(name="**Status:**", value="Offline", inline=False)
@@ -547,30 +547,30 @@ if __name__ == '__main__':
                 try:
                     player = message.content.split(" ")[1]
                     if isNotFound(player):
-                        await message.channel.send(embed=messageEmbed(description=f"Player `{player}` is not found", colour=discord.Colour.red()))
+                        await message.channel.send(embed=messageEmbed(description=f"Player **{player}** is not found", colour=discord.Colour.red()))
                         return
                     communicator.removeUser(player)
-                    await message.channel.send(embed=messageEmbed(description=f"Account {player} successfully removed!"))
+                    await message.channel.send(embed=messageEmbed(description=f"Account **{player}** successfully removed!"))
                 except IndexError:
                     await message.channel.send(embed=messageEmbed(description="Missing player name. Type `help` to check for the command", colour=discord.Colour.red()))
             elif message.content.startswith("disconnect"):
                 try:
                     player = message.content.split(" ")[1]
                     if isNotFound(player):
-                        await message.channel.send(embed=messageEmbed(description=f"Player `{player}` is not found", colour=discord.Colour.red()))
+                        await message.channel.send(embed=messageEmbed(description=f"Player **{player}** is not found", colour=discord.Colour.red()))
                         return
                     communicator.disconnect(player)
-                    await message.channel.send(embed=messageEmbed(description=f"Disconnection request for {player} processed!"))
+                    await message.channel.send(embed=messageEmbed(description=f"Disconnection request for **{player}** processed!"))
                 except IndexError:
                     await message.channel.send(embed=messageEmbed(description="Missing player name. Type `help` to check for the command", colour=discord.Colour.red()))
             elif message.content.startswith("connect"):
                 try:
                     player = message.content.split(" ")[1]
                     if isNotFound(player):
-                        await message.channel.send(embed=messageEmbed(description=f"Player `{player}` is not found", colour=discord.Colour.red()))
+                        await message.channel.send(embed=messageEmbed(description=f"Player **{player}** is not found", colour=discord.Colour.red()))
                         return
                     communicator.pardon(player)
-                    await message.channel.send(embed=messageEmbed(description=f"{player} can now join the server for 5 mins!"))
+                    await message.channel.send(embed=messageEmbed(description=f"**{player}** can now join the server for 5 mins!"))
                 except IndexError:
                     await message.channel.send(embed=messageEmbed(description="Missing player name. Type `help` to check for the command", colour=discord.Colour.red()))
             elif message.content.lstrip() == "help":
