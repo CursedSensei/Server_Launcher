@@ -152,9 +152,9 @@ class ServerCommunication:
 
                 if not lastBackup or lastBackup < date - timedelta(days=7):
                     with self.backupLock:
-                        self.messages.append(("save-off"))
+                        self.messages.append(("save-off",))
                         with self.savingLock:
-                            self.messages.append(("save-all"))
+                            self.messages.append(("save-all",))
                             self.savingLock.wait()
                         
                         threading.current_thread().daemon = False
@@ -170,7 +170,7 @@ class ServerCommunication:
                                 for i in dir[1]:
                                     zip.mkdir(os.path.join(relFolder, i))
 
-                        self.messages.append(("save-on"))
+                        self.messages.append(("save-on",))
 
                         os.rename(tempPath, absFileDate(date))
                         lastBackup = date
@@ -196,11 +196,11 @@ class ServerCommunication:
     async def stop(self):
         if self.message_thread.is_alive():
             await self.backupLock.waitBackup()
-            self.messages.append(("stop"))
+            self.messages.append(("stop",))
 
     # def save(self, author):
     #     if self.message_thread.is_alive():
-    #         self.messages.append(("save-all"))
+    #         self.messages.append(("save-all",))
 
     def pardon(self, name):
         def updateWhitelistTime():
@@ -216,11 +216,11 @@ class ServerCommunication:
         updateWhitelist()
 
         if self.message_thread.is_alive():
-            self.messages.append((f"pardon {player_name}"))
+            self.messages.append((f"pardon {player_name}",))
 
     def disconnect(self, player_name: str):
         if self.message_thread.is_alive():
-            self.messages.append((f"kick {player_name} Oops, Amazing!"))
+            self.messages.append((f"kick {player_name} Oops, Amazing!",))
             return True
         return False
 
@@ -244,7 +244,7 @@ class ServerCommunication:
         verification_keys.update({key: name})
         updateKeys()
 
-        self.messages.append((f"ban {name} For security reasons, please proceed to #minecraft-verification channel in the discord server and type this key: {key}"))
+        self.messages.append((f"ban {name} For security reasons, please proceed to #minecraft-verification channel in the discord server and type this key: {key}",))
 
     def checkUser(self, name):
         name = name[22:].split(" joined the game")[0]
