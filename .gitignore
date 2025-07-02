@@ -3,3 +3,5 @@ server/
 minecraft_servers/
 server
 logs/
+configs/whitelist.cfg
+logs/net_log.log
