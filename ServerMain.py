@@ -37,7 +37,7 @@ class WriteLock:
 
 class ServerCommunication:
     def __init__(self):
-        self.webhook = discord.Webhook.partial(1018730456860065853,'ff9cqgo8AHb1HRBr7eoBlGFXuw-djbw3Hdp7QaFY6HHlCd-Oe-I4f4R48Lyda1Zs86MY', adapter=discord.RequestsWebhookAdapter())
+        self.webhook: discord.Webhook = discord.Webhook.partial(1018730456860065853,'ff9cqgo8AHb1HRBr7eoBlGFXuw-djbw3Hdp7QaFY6HHlCd-Oe-I4f4R48Lyda1Zs86MY', adapter=discord.RequestsWebhookAdapter())
         self.messages = []
         self.backupLock = WriteLock()
         self.savingLock = threading.Condition(threading.Lock())
@@ -249,7 +249,7 @@ class ServerCommunication:
         name = name[22:].split(" joined the game")[0]
         try:
             if name in whitelist_players:
-                async def noticeMessage(message: str):
+                async def noticeMessage(message: discord.Embed):
                     user = client.get_user(whitelist_players[name][0])
                     if not user:
                         user = await client.fetch_user(whitelist_players[name][0])
@@ -259,22 +259,24 @@ class ServerCommunication:
                     dm_channel = user.dm_channel
                     if not dm_channel:
                         dm_channel = await user.create_dm()
-                    await dm_channel.send(message)
+                    await dm_channel.send(embed=message)
 
                 if time.time() - whitelist_players[name][1] >= 300:
                     self.messages.append((f"ban {name} Before logging in, please check your DMs in discord.", time.time(), name))
                     asyncio.run_coroutine_threadsafe(noticeMessage(
-                        f"Are you trying to connect as {name}?\n\n" +
-                        "If so, type the following to whitelist your account to the server for 5 mins:\n" +
-                        f"`connect {name}`\n\n\n" +
-                        "To view all available commands, use `help`"
+                        messageEmbed(
+                            (f"`connect {name}`", "\nTo view all available commands, use `help`", False),
+                            title=f"Are you trying to connect as **{name}**?",
+                            description=f"If so, type the following to whitelist your account to the server for 5 mins:"
+                        )
                     ), client.loop)
                 else:
                     asyncio.run_coroutine_threadsafe(noticeMessage(
-                        f"Did you just join the server as {name}?\n\n" +
-                        "If this is not you, you can type the following to disconnect the user:\n" +
-                        f"`disconnect {name}`\n\n\n" +
-                        "To view all available commands, use `help`"
+                        messageEmbed(
+                            (f"`disconnect {name}`", "\nTo view all available commands, use `help`", False),
+                            title=f"Did you just join the server as **{name}**?",
+                            description=f"If this is not you, you can type the following to disconnect the user:"
+                        )
                     ), client.loop)
             else:
                 self.createKey(name)
@@ -286,19 +288,20 @@ def checkAuthor(id_author):
         return True
     return False
 
-def checkWorker():
-    for i in threading.enumerate():
-        if i.name == "BACKUP_WORKER":
-            return True
-    return False
+# def checkWorker():
+#     for i in threading.enumerate():
+#         if i.name == "BACKUP_WORKER":
+#             return True
+#     return False
 
 def messageEmbed(
     *fields: tuple[str, str, bool],
     title: str | None = None,
-    description: str | None = None
+    description: str | None = None,
+    colour: discord.Colour | None = None
 ) -> discord.Embed:
     embed = discord.Embed(title=title, description=description)
-    embed.colour = discord.Colour.blue()
+    embed.colour = colour if colour else discord.Colour.blue()
 
     for i in fields:
         embed.add_field(name=i[0], value=i[1], inline=i[2])
@@ -516,7 +519,7 @@ if __name__ == '__main__':
 
             communicator.pardon(player_name)
 
-            await message.channel.send(f"Player `{player_name}` is verified!")
+            await message.channel.send(embed=messageEmbed(title="Verification complete", description=f"Player **{player_name}** is verified!\n\nYou may now enter the server"))
 
             if message.author.dm_channel == None:
                 dmchannel = await message.author.create_dm()
@@ -524,7 +527,7 @@ if __name__ == '__main__':
             else:
                 dmchannel = message.author.dm_channel
 
-            await dmchannel.send(f"Player `{player_name}` is linked to your discord!")
+            await dmchannel.send(embed=messageEmbed(title="Player linked", description=f"Player **{player_name}** is linked to your discord!"))
         elif not hasattr(message.channel, "guild"):
             def isNotFound(player):
                 return not player in whitelist_players or whitelist_players[player][0] != message.author.id
@@ -535,43 +538,43 @@ if __name__ == '__main__':
                     if whitelist_players[name][0] == message.author.id:
                         response.append(name)
                 if response == []:
-                    await message.channel.send("There are no accounts linked to this discord account.")
+                    await message.channel.send(embed=messageEmbed(description="You do not have verified accounts linked to your discord account.", colour=discord.Colour.orange()))
                     return
-                await message.channel.send("Here are your list of accounts\n\n" + "\n".join(response))
+                await message.channel.send(embed=messageEmbed(title="Your verified accounts", description="\n".join(response)))
             elif message.content.startswith("remove"):
                 try:
                     player = message.content.split(" ")[1]
                     if isNotFound(player):
-                        await message.channel.send(f"This account `{player}` is not found")
+                        await message.channel.send(embed=messageEmbed(description=f"Player `{player}` is not found", colour=discord.Colour.red()))
                         return
                     communicator.removeUser(player)
-                    await message.channel.send(f"Account {player} successfully removed!")
+                    await message.channel.send(embed=messageEmbed(description=f"Account {player} successfully removed!"))
                 except IndexError:
-                    await message.channel.send("Missing player name. Type `help` to check for the command")
+                    await message.channel.send(embed=messageEmbed(description="Missing player name. Type `help` to check for the command", colour=discord.Colour.red()))
             elif message.content.startswith("disconnect"):
                 try:
                     player = message.content.split(" ")[1]
                     if isNotFound(player):
-                        await message.channel.send(f"This account `{player}` is not found")
+                        await message.channel.send(embed=messageEmbed(description=f"Player `{player}` is not found", colour=discord.Colour.red()))
                         return
                     communicator.disconnect(player)
-                    await message.channel.send(f"Disconnection request for {player} processed!")
+                    await message.channel.send(embed=messageEmbed(description=f"Disconnection request for {player} processed!"))
                 except IndexError:
-                    await message.channel.send("Missing player name. Type `help` to check for the command")
+                    await message.channel.send(embed=messageEmbed(description="Missing player name. Type `help` to check for the command", colour=discord.Colour.red()))
             elif message.content.startswith("connect"):
                 try:
                     player = message.content.split(" ")[1]
                     if isNotFound(player):
-                        await message.channel.send(f"This account `{player}` is not found")
+                        await message.channel.send(embed=messageEmbed(description=f"Player `{player}` is not found", colour=discord.Colour.red()))
                         return
                     communicator.pardon(player)
-                    await message.channel.send(f"{player} can now join the server for 5 mins!")
+                    await message.channel.send(embed=messageEmbed(description=f"{player} can now join the server for 5 mins!"))
                 except IndexError:
-                    await message.channel.send("Missing player name. Type `help` to check for the command")
+                    await message.channel.send(embed=messageEmbed(description="Missing player name. Type `help` to check for the command", colour=discord.Colour.red()))
             elif message.content.lstrip() == "help":
                 await message.channel.send(embed=helpEmbed())
             else:
-                await message.channel.send("Command not found. Type `help` to check for the command")
+                await message.channel.send(embed=messageEmbed(description="Command not found. Type `help` to check for the command", colour=discord.Colour.red()))
 
     async def stopsession():
         global sess_over
