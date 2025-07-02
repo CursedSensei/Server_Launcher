@@ -255,12 +255,16 @@ class ServerCommunication:
         try:
             if name in whitelist_players:
                 async def noticeMessage(message: str):
-                    user = await client.get_or_fetch_user(whitelist_players[name][0])
-                    if user:
-                        dm_channel = user.dm_channel
-                        if not dm_channel:
-                            dm_channel = await user.create_dm()
-                        await dm_channel.send(message)
+                    user = client.get_user(whitelist_players[name][0])
+                    if not user:
+                        user = await client.fetch_user(whitelist_players[name][0])
+                        if not user:
+                            print(f"User #{whitelist_players[name][0]} not found")
+                            return
+                    dm_channel = user.dm_channel
+                    if not dm_channel:
+                        dm_channel = await user.create_dm()
+                    await dm_channel.send(message)
 
                 if time.time() - whitelist_players[name][1] >= 300:
                     self.messages.append((f"ban {name} Before logging in, please check your DMs in discord.", time.time(), name))
@@ -418,7 +422,6 @@ if __name__ == '__main__':
     @client.event
     async def on_ready():
         print("Discord Linked!")
-
         await createEmbed()
 
     @client.event
