@@ -598,7 +598,10 @@ if __name__ == '__main__':
 
     print("Ended")
 
-    if not stop_var:
+    if stop_var:
+        print("Exiting Gracefully")
+        os.system('tmux send-keys -t "pythonMinecraft:0" C-m "exit" C-m')
+    else:
         print("Restarting")
-        import os
-        subprocess.Popen(f"python3 '{os.path.abspath(__file__)}'", start_new_session=True, shell = True)
+        # subprocess.Popen(f"python3 '{os.path.abspath(__file__)}'", start_new_session=True, shell = True)
+        os.system(f'tmux send-keys -t "pythonMinecraft:0" C-m "python3 {os.path.abspath(__file__)}" C-m')
