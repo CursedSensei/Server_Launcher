@@ -10,7 +10,7 @@ from aiohttp.client_exceptions import ClientConnectorError
 __WORKING_DIRECTORY__ = os.path.dirname(os.path.abspath(__file__))
 
 
-MINECRAFT_VERSION = "Java Vanilla 1.21.6"
+MINECRAFT_VERSION = "Java Vanilla 1.21.7"
 
 
 class WriteLock:
