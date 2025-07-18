@@ -86,6 +86,21 @@ class ServerCommunication:
                                 updateWhitelist()
                         except KeyError:
                             print(f"[ERROR] KeyError while adding 3-min window to {player_name}")
+                    elif "has made the advancement" in item or "has reached the goal" in item or "has completed the challenge" in item:
+                        messageParts = item[22:].split(" ")
+                        message = f"**{messageParts[0]}** " + " ".join(messageParts[1:])
+
+                        async def achievementMessage():
+                            channel = await client.get_channel(848778022915670026)
+                            if not channel:
+                                channel = await client.fetch_channel(848778022915670026)
+                            await channel.send(embed=messageEmbed(
+                                title="Player Milestone!",
+                                description=message,
+                                colour=discord.Colour.gold()
+                            ))
+
+                        asyncio.run_coroutine_threadsafe(achievementMessage(), client.loop)
                 except Exception as e:
                     createError("Message Thread Error")
 
