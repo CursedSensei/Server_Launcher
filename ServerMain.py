@@ -64,17 +64,8 @@ class ServerCommunication:
                         item = "<".join(item.split("<")[1:])
                         player_name = item.split(">")[0]
                         text = ">".join(item.split(">")[1:])
-                        # if text.lstrip() == "_save\n":
-                        #     self.save(player_name)
-                        #     asyncio.run(self.sendServer(f"[Server/Save] initiated by {player_name}"))
-                        # else:
                         asyncio.run(self.sendServer(text, player_name))
-                    # elif item.startswith("[Server thread/INFO]: Saving the game"):
-                    #     self.messages.append(('tellraw @a "[SERVER/SAVE] Saving Server . . ."', 0))
-                    #     asyncio.run(self.sendServer("[Server/Save] Saving Server . . ."))
                     elif item.startswith("[Server thread/INFO]: Saved the game"):
-                        # self.messages.append(('tellraw @a "[SERVER/SAVE] Server Saved"', 0))
-                        # asyncio.run(self.sendServer("[Server/Save] Server Saved"))
                         with self.savingLock:
                             self.savingLock.notify_all()
                     elif "joined the game" in item:
@@ -87,6 +78,14 @@ class ServerCommunication:
                             get_players -= 1
                             print("Player Left!")
                             asyncio.run_coroutine_threadsafe(createEmbed(), client.loop)
+                        player_name = item[22:].split(" ")[0]
+                        time_left = time.time()
+                        try:
+                            if whitelist_players[player_name][1] != 0 and time_left - whitelist_players[player_name][1] >= 120:
+                                whitelist_players[player_name][1] = time_left - 120
+                                updateWhitelist()
+                        except KeyError:
+                            print(f"[ERROR] KeyError while adding 3-min window to {player_name}")
                 except Exception as e:
                     createError("Message Thread Error")
 
@@ -196,10 +195,6 @@ class ServerCommunication:
             await self.backupLock.waitBackup()
             self.messages.append(("stop",))
 
-    # def save(self, author):
-    #     if self.message_thread.is_alive():
-    #         self.messages.append(("save-all",))
-
     def pardon(self, name):
         def updateWhitelistTime():
             whitelist_players[name][1] = time.time()
@@ -218,6 +213,10 @@ class ServerCommunication:
 
     def disconnect(self, player_name: str):
         if self.message_thread.is_alive():
+            try:
+                whitelist_players[player_name][1] = 0
+            except KeyError:
+                print(f"[ERROR] KeyError while disconnecting {player_name}. Likely called after removeUser")
             self.messages.append((f"kick {player_name} Oops, Amazing!",))
             return True
         return False
@@ -268,7 +267,7 @@ class ServerCommunication:
                             (f"`connect {name}`", "", False),
                             ("\u200B", "To view all available commands, use `help`", False),
                             title=f"Are you trying to connect as *{name}*?",
-                            description=f"If so, type the following to whitelist your account to the server for 5 mins:"
+                            description=f"If so, type here the following command to whitelist your account to the server for 5 mins:"
                         )
                     ), client.loop)
                 else:
@@ -277,7 +276,7 @@ class ServerCommunication:
                             (f"`disconnect {name}`", "", False),
                             ("\u200B", "To view all available commands, use `help`", False),
                             title=f"Did you just join the server as *{name}*?",
-                            description=f"If this is not you, you can type the following to disconnect the user:"
+                            description=f"If this is not you, you can type here the following command to disconnect the user:"
                         )
                     ), client.loop)
             else:
@@ -289,12 +288,6 @@ def checkAuthor(id_author):
     if id_author == 413231303534837762:
         return True
     return False
-
-# def checkWorker():
-#     for i in threading.enumerate():
-#         if i.name == "BACKUP_WORKER":
-#             return True
-#     return False
 
 def messageEmbed(
     *fields: tuple[str, str, bool],
@@ -461,30 +454,6 @@ if __name__ == '__main__':
 
                 return
 
-        # if message.content == "_backup":
-        #     if checkAuthor(message.author.id):
-        #         await commandDelete(message)
-
-        #         if checkWorker():
-        #             await message.channel.send("A worker is currently backing up the server")
-        #             return
-
-        #         def double_backup():
-        #             from os import system
-        #             system(r"cp -r '/home/aoi/Documents/Server 1.20.1/world' /home/aoi/Documents/ServerBackups")
-        #         threading.Thread(target=double_backup, name="BACKUP_WORKER").start()
-
-        #         return
-
-        # if message.content == "_save":
-        #     await commandDelete(message)
-
-        #     communicator.save(message.author.name)
-
-        #     await message.channel.send("[Server/Save] initiated by <@" + str(message.author.id) + ">")
-
-        #     return
-
         if message.channel.id == 848778022915670026:
             sentmessage = message.content
             if "<@" in sentmessage and ">" in sentmessage:
@@ -534,7 +503,10 @@ if __name__ == '__main__':
             def isNotFound(player):
                 return not player in whitelist_players or whitelist_players[player][0] != message.author.id
 
-            if message.content == "list":
+            messageArguments = message.content.split(" ")
+            messageCommand = messageArguments[0].lower()
+
+            if messageCommand == "list":
                 response = []
                 for name in whitelist_players:
                     if whitelist_players[name][0] == message.author.id:
@@ -543,9 +515,9 @@ if __name__ == '__main__':
                     await message.channel.send(embed=messageEmbed(description="You do not have verified accounts linked to your discord account.", colour=discord.Colour.orange()))
                     return
                 await message.channel.send(embed=messageEmbed(title="Your verified accounts", description="\n".join(response)))
-            elif message.content.startswith("remove"):
+            elif messageCommand == "remove":
                 try:
-                    player = message.content.split(" ")[1]
+                    player = messageArguments[1]
                     if isNotFound(player):
                         await message.channel.send(embed=messageEmbed(description=f"Player **{player}** is not found", colour=discord.Colour.red()))
                         return
@@ -553,9 +525,9 @@ if __name__ == '__main__':
                     await message.channel.send(embed=messageEmbed(description=f"Account **{player}** successfully removed!"))
                 except IndexError:
                     await message.channel.send(embed=messageEmbed(description="Missing player name. Type `help` to check for the command", colour=discord.Colour.red()))
-            elif message.content.startswith("disconnect"):
+            elif messageCommand == "disconnect":
                 try:
-                    player = message.content.split(" ")[1]
+                    player = messageArguments[1]
                     if isNotFound(player):
                         await message.channel.send(embed=messageEmbed(description=f"Player **{player}** is not found", colour=discord.Colour.red()))
                         return
@@ -563,17 +535,17 @@ if __name__ == '__main__':
                     await message.channel.send(embed=messageEmbed(description=f"Disconnection request for **{player}** processed!"))
                 except IndexError:
                     await message.channel.send(embed=messageEmbed(description="Missing player name. Type `help` to check for the command", colour=discord.Colour.red()))
-            elif message.content.startswith("connect"):
+            elif messageCommand == "connect":
                 try:
-                    player = message.content.split(" ")[1]
+                    player = messageArguments[1]
                     if isNotFound(player):
                         await message.channel.send(embed=messageEmbed(description=f"Player **{player}** is not found", colour=discord.Colour.red()))
                         return
                     communicator.pardon(player)
-                    await message.channel.send(embed=messageEmbed(description=f"**{player}** can now join the server for 5 mins!"))
+                    await message.channel.send(embed=messageEmbed(description=f"**{player}** now has a 5-minute window to join the server!"))
                 except IndexError:
                     await message.channel.send(embed=messageEmbed(description="Missing player name. Type `help` to check for the command", colour=discord.Colour.red()))
-            elif message.content.lstrip() == "help":
+            elif messageCommand == "help":
                 await message.channel.send(embed=helpEmbed())
             else:
                 await message.channel.send(embed=messageEmbed(description="Command not found. Type `help` to check for the command", colour=discord.Colour.red()))
@@ -603,5 +575,4 @@ if __name__ == '__main__':
         os.system('tmux send-keys -t "pythonMinecraft:0" C-m "exit" C-m')
     else:
         print("Restarting")
-        # subprocess.Popen(f"python3 '{os.path.abspath(__file__)}'", start_new_session=True, shell = True)
         os.system(f'tmux send-keys -t "pythonMinecraft:0" C-m "python3 {os.path.abspath(__file__)}" C-m')
