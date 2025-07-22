@@ -91,7 +91,7 @@ class ServerCommunication:
                         message = f"**{messageParts[0]}** " + " ".join(messageParts[1:])
 
                         async def achievementMessage():
-                            channel = await client.get_channel(848778022915670026)
+                            channel = client.get_channel(848778022915670026)
                             if not channel:
                                 channel = await client.fetch_channel(848778022915670026)
                             await channel.send(embed=messageEmbed(
