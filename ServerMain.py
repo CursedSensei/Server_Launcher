@@ -78,14 +78,14 @@ class ServerCommunication:
                             get_players -= 1
                             print("Player Left!")
                             asyncio.run_coroutine_threadsafe(createEmbed(), client.loop)
-                        player_name = item[22:].split(" ")[0]
-                        time_left = time.time()
-                        try:
-                            if whitelist_players[player_name][1] != 0 and time_left - whitelist_players[player_name][1] >= 120:
-                                whitelist_players[player_name][1] = time_left - 120
-                                updateWhitelist()
-                        except KeyError:
-                            print(f"[ERROR] KeyError while adding 3-min window to {player_name}")
+                        # player_name = item[22:].split(" ")[0]
+                        # time_left = time.time()
+                        # try:
+                        #     if whitelist_players[player_name][1] != 0 and time_left - whitelist_players[player_name][1] >= 120:
+                        #         whitelist_players[player_name][1] = time_left - 120
+                        #         updateWhitelist()
+                        # except KeyError:
+                        #     print(f"[ERROR] KeyError while adding 3-min window to {player_name}")
                     elif "has made the advancement" in item or "has reached the goal" in item or "has completed the challenge" in item:
                         messageParts = item[22:].split(" ")
                         message = f"**{messageParts[0]}** " + " ".join(messageParts[1:])
@@ -294,6 +294,8 @@ class ServerCommunication:
                             description=f"If this is not you, you can type here the following command to disconnect the user:"
                         )
                     ), client.loop)
+                    whitelist_players[name][1] = 0
+                    updateWhitelist()
             else:
                 self.createKey(name)
         except KeyError:
