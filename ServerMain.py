@@ -230,9 +230,11 @@ class ServerCommunication:
         if self.message_thread.is_alive():
             try:
                 whitelist_players[player_name][1] = 0
+                self.messages.append((f"kick {player_name} Oops, Amazing!",))
+                updateWhitelist()
             except KeyError:
+                self.messages.append((f"kick {player_name} Oops, Amazing!",))
                 print(f"[ERROR] KeyError while disconnecting {player_name}. Likely called after removeUser")
-            self.messages.append((f"kick {player_name} Oops, Amazing!",))
             return True
         return False
 
