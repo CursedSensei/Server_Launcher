@@ -177,6 +177,8 @@ class ServerCommunication:
                             for dir in os.walk(worldPath):
                                 relFolder = os.path.relpath(dir[0], worldPath)
                                 for i in dir[2]:
+                                    if "DistantHorizons" in i:
+                                        continue
                                     zip.write(
                                         os.path.join(dir[0], i),
                                         os.path.join(relFolder, i)
