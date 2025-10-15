@@ -90,7 +90,7 @@ class ServerCommunication:
                         messageParts = item[22:].split(" ")
                         message = f"**{messageParts[0]}** " + " ".join(messageParts[1:])
 
-                        async def achievementMessage():
+                        async def achievementMessage(message: str):
                             channel = client.get_channel(848778022915670026)
                             if not channel:
                                 channel = await client.fetch_channel(848778022915670026)
@@ -100,7 +100,7 @@ class ServerCommunication:
                                 colour=discord.Colour.gold()
                             ))
 
-                        asyncio.run_coroutine_threadsafe(achievementMessage(), client.loop)
+                        asyncio.run_coroutine_threadsafe(achievementMessage(message), client.loop)
                 except Exception as e:
                     createError("Message Thread Error")
 
