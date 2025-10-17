@@ -1,0 +1,3 @@
+[submodule "EloquenceAuth"]
+	path = EloquenceAuth
+	url = https://github.com/CursedSensei/EloquenceAuth
