@@ -10,7 +10,7 @@ from aiohttp.client_exceptions import ClientConnectorError
 __WORKING_DIRECTORY__ = os.path.dirname(os.path.abspath(__file__))
 
 
-MINECRAFT_VERSION = "Java Vanilla 1.21.7"
+MINECRAFT_VERSION = "Java Vanilla 26.4.1"
 
 
 class WriteLock:
@@ -65,7 +65,7 @@ class ServerCommunication:
                         player_name = item.split(">")[0]
                         text = ">".join(item.split(">")[1:])
                         asyncio.run(self.sendServer(text, player_name))
-                    elif item.startswith("[Server thread/INFO]: Saved the game"):
+                    elif item.startswith("[Server thread/INFO]: System chat: Saved the game"):
                         with self.savingLock:
                             self.savingLock.notify_all()
                     elif "joined the game" in item:
@@ -87,7 +87,7 @@ class ServerCommunication:
                         # except KeyError:
                         #     print(f"[ERROR] KeyError while adding 3-min window to {player_name}")
                     elif "has made the advancement" in item or "has reached the goal" in item or "has completed the challenge" in item:
-                        messageParts = item[22:].split(" ")
+                        messageParts = item[35:].split(" ")
                         message = f"**{messageParts[0]}** " + " ".join(messageParts[1:])
 
                         async def achievementMessage(message: str):
@@ -264,7 +264,7 @@ class ServerCommunication:
         self.messages.append((f"ban {name} For security reasons, please proceed to #minecraft-verification channel in the discord server and type this key: {key}",))
 
     def checkUser(self, name):
-        name = name[22:].split(" joined the game")[0]
+        name = name[35:].split(" joined the game")[0]
         try:
             if name in whitelist_players:
                 async def noticeMessage(message: discord.Embed):
